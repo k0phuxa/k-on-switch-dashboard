@@ -64,7 +64,9 @@ for f in sorted(os.listdir(H+'/parts')):
 page=rd(H+'/web/page.html').decode().replace('<!--PARTS-->','\n'.join(f'<script type="application/octet-stream" data-f="{k}">{base64.b64encode(v).decode()}</script>' for k,v in P.items()))
 os.makedirs(A.out,exist_ok=True);out=f'{A.out}/k-on-switch-dashboard-{VER}.zip';T=f'k-on-switch-dashboard-{VER}/'
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as w:
-    w.writestr(T+'Build the menu.html',page)
-    for f,b in DOC.items():w.writestr(T+f,b)
+    def add(f,b):
+        i=zipfile.ZipInfo(T+f,(2026,12,31,0,0,0));i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_DEFLATED;w.writestr(i,b)
+    add('Build the menu.html',page)
+    for f,b in DOC.items():add(f,b)
     w.write(R+'/LICENSE' if os.path.exists(R+'/LICENSE') else H+'/parts/gpl/LICENSE-sLaunch.txt',T+'LICENSE.txt')
 print(f'{out}: {os.path.getsize(out)/1e6:.1f} MB, game files left out: {len(game)}')

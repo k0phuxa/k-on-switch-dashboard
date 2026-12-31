@@ -15,11 +15,16 @@ Unofficial, free, made by a fan. Not connected with Nintendo, Kakifly, Houbunsha
 |---|---|
 | ![Synthesizer](docs/screenshots/synth.jpg) | **Every setting is in the synthesizer**: brightness, Wi-Fi, Bluetooth, sound, sleep, storage, controllers, profiles, downloads. The keys really play. |
 | ![Blackboard](docs/screenshots/board.jpg) | **The blackboard keeps your statistics**: hours per week, a calendar, records. |
-| ![Tape deck](docs/screenshots/deck.jpg) | **The boombox plays music** from the memory card, and the album shows your screenshots and videos. |
+| ![Tape deck](docs/screenshots/deck.jpg) | **The boombox plays music** from the memory card. |
+| ![Album](docs/screenshots/album.jpg) | **The album** shows your screenshots and videos, sorted by day. |
+| ![Whiteboard](docs/screenshots/whiteboard.jpg) | **The whiteboard** has the club's plan for today, countdowns, your notes and a page to draw on. |
+| ![Stage](docs/screenshots/stage.jpg) | **The instruments play**: guitar with a chord chooser, bass, drums, and a small rhythm concert with two songs. |
+| ![Sofa corner](docs/screenshots/corner.jpg) | **The girls live their own life**: they walk, chat, drink tea and feed the turtle. |
+
+All screenshots are from a real console.
 
 - Pressing HOME in a game brings back the same picture of the room in about a second.
-- Guitar with a chord chooser, bass and drums that you can play, plus a small rhythm concert with two songs.
-- Day, sunset and evening follow the clock. There are seasonal things, a photo booth, a whiteboard to draw on, and references to the episodes.
+- Day, sunset and evening follow the clock. There are seasonal things, a photo booth, and references to the episodes.
 - English and Russian, switched in the synthesizer: *room → Menu language*. [Adding a language](docs/TRANSLATING.md) takes one text file.
 
 ## Before you install
