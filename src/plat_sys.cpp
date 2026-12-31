@@ -125,7 +125,9 @@ void sysPlatExit(){jStop=true;if(jT.joinable())jT.join();}
 void sysWatch(SWatch&w){w=SWatch();if(kNifm()){NifmInternetConnectionType t;u32 k=0;NifmInternetConnectionStatus q;w.online=R_SUCCEEDED(nifmGetInternetConnectionStatus(&t,&k,&q))&&q==NifmInternetConnectionStatus_Connected;nifmIsWirelessCommunicationEnabled(&w.wifi);static NifmNetworkProfileData p;if(w.online&&R_SUCCEEDED(nifmGetCurrentNetworkProfile(&p)))w.ssid=zs(p.network_name,sizeof p.network_name);}
     if(kPsm()){u32 b=100;psmGetBatteryChargePercentage(&b);w.battery=b;PsmChargerType c=PsmChargerType_Unconnected;psmGetChargerType(&c);w.charging=c!=PsmChargerType_Unconnected;}pads(w.pads);
     if(kNs()){w.sdFree=storage(NcmStorageId_SdCard,true)?storage(NcmStorageId_SdCard,false):~0ull;w.nandFree=storage(NcmStorageId_BuiltInUser,false);std::vector<u64> v;appIds(v);w.apps=(int)v.size();tasks(v,w.tasks);}
-    if(kCaps()){int n=0;for(int st=0;st<2;st++){u64 c=0;if(R_SUCCEEDED(capsaGetAlbumFileCount((CapsAlbumStorage)st,&c)))n+=(int)c;}w.shots=n;}
+    /* counting the files on a card takes ~200 ms and holds up streaming to a TV, so only the first time; then the system's own counters (they see a new screenshot at once) */
+    if(kCaps()){static bool full=false;u64 n=0;bool ok=full;for(int st=0;st<2&&ok;st++)for(int t=0;t<2&&ok;t++){CapsAlbumCache c={};ok=R_SUCCEEDED(capsaGetAlbumCacheEx((CapsAlbumStorage)st,(CapsAlbumFileContents)t,&c));n+=c.count;}
+        if(!ok){n=0;for(int st=0;st<2;st++){u64 c=0;if(R_SUCCEEDED(capsaGetAlbumFileCount((CapsAlbumStorage)st,&c)))n+=c;}full=true;}w.shots=n?(int)n:-1;}
     if(kBtm()){static BtmAudioDevice d[8];s32 n=0;if(R_SUCCEEDED(btmsysGetConnectedAudioDevices(d,8,&n)))for(int i=0;i<n;i++)w.bt.push_back(zs(d[i].name,sizeof d[i].name));}w.ok=true;}
 /* access point record: first Ssid (length + 32 bytes), then Bssid, channel, level, security. Step: where the next similar record is */
 /* record 0x34 (22.5.0): length, name 32, Bssid 6, alignment, dBm s32 @28, level @2C, channel @2E, security @30, cipher @31 */
