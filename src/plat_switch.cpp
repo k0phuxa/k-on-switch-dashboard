@@ -80,8 +80,10 @@ static void traceOpen(){std::set_terminate([]{die("terminate");});std::set_new_h
 static void traceClose(){if(!tOk)return;if(wOn){wStop=true;condvarWakeOne(&tC);threadWaitForExit(&wT);threadClose(&wT);wOn=false;}traceRaw("exit: platform closed");tOk=false;fsFileClose(&tF);fsFsClose(&tFs);}
 struct Busy{Busy(const char*s){busy++;step=s;}~Busy(){step="frame";busy--;}};   // the watchdog ignores long system calls
 #define STEP(s) (step=(s))
+/* the room peaks at 176..195 MB. Everything above this limit stays free: Switch Frame Tap borrows 42 MB from the same pool and keeps 48 MB more for system windows, or the menu is not streamed */
+static constexpr u64 HEAP_MAX=0x12000000;
 /* all applet memory went into the room's heap: nothing was left for system windows above it (hbloader keeps a reserve for the same reason). The retry is needed if the previous applet has not returned its memory yet */
-extern "C"{extern char*fake_heap_start,*fake_heap_end;void __libnx_initheap(void){void*a=nullptr;size_t z=0;Result r=1;for(int i=0;i<30&&R_FAILED(r);i++){if(i)svcSleepThread(100000000ull);u64 t=0,u=0;svcGetInfo(&t,InfoType_TotalMemorySize,CUR_PROCESS_HANDLE,0);svcGetInfo(&u,InfoType_UsedMemorySize,CUR_PROCESS_HANDLE,0);if(t<=u+0x200000)continue;u64 f=t-u;if(f<0x14000000&&i<20)continue;z=(f-(f>0x16000000?0x3000000:0x200000))&~0x1FFFFFull;r=svcSetHeapSize(&a,z);}
+extern "C"{extern char*fake_heap_start,*fake_heap_end;void __libnx_initheap(void){void*a=nullptr;size_t z=0;Result r=1;for(int i=0;i<30&&R_FAILED(r);i++){if(i)svcSleepThread(100000000ull);u64 t=0,u=0;svcGetInfo(&t,InfoType_TotalMemorySize,CUR_PROCESS_HANDLE,0);svcGetInfo(&u,InfoType_UsedMemorySize,CUR_PROCESS_HANDLE,0);if(t<=u+0x200000)continue;u64 f=t-u;if(f<0x14000000&&i<20)continue;z=std::min<u64>(f-(f>0x16000000?0x3000000:0x200000),HEAP_MAX)&~0x1FFFFFull;r=svcSetHeapSize(&a,z);}
     if(R_FAILED(r))diagAbortWithResult(MAKERESULT(Module_Libnx,LibnxError_HeapAllocFailed));fake_heap_start=(char*)a;fake_heap_end=(char*)a+z;}}
 #else
 static void trace(bool,const char*,...){}struct Busy{Busy(const char*){}};
@@ -151,8 +153,17 @@ bool platInit(){
     shellStatus();if(shell_.on&&uidOk){smi(1,&uid,sizeof uid);uidSent=true;}
 #endif
     upOn=R_SUCCEEDED(threadCreate(&upT,upMain,NULL,NULL,0x40000,0x2D,1));if(upOn&&R_FAILED(threadStart(&upT))){threadClose(&upT);upOn=false;}if(!upOn){shown=true;upMain(nullptr);}LOG("load card %.0f ms",(platTime()-platBorn())*1000);return true;}
+static EGLConfig winCf;
+#ifdef KEION_SHELL
+/* Switch Frame Tap starts after the menu, so it has not seen this window being made and cannot read its frames. When a viewer connects it leaves a request file: open the window once more, now through the module. Textures and the context stay. If that fails, the daemon opens the menu again */
+extern "C" void __attribute__((weak)) __nx_win_exit(void);
+static void winAgain(){static const char*const ASK="sdmc:/config/switch-frame-tap/need_capture_remount";static bool done=false;static int n=0;if(done||!glOk||++n%30)return;struct stat q;if(stat(ASK,&q))return;done=true;if(!__nx_win_exit||!__nx_win_init)return;
+    Busy b("window again");double t=platTime();glFinish();eglMakeCurrent(D,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);eglDestroySurface(D,S);S=EGL_NO_SURFACE;__nx_win_exit();__nx_win_init();
+    NWindow*w=nwindowGetDefault();if(nwindowIsValid(w)){nwindowSetDimensions(w,1280,720);S=eglCreateWindowSurface(D,winCf,w,0);}
+    if(S&&eglMakeCurrent(D,S,S,C)){eglSwapInterval(D,1);LOG("window opened again for the stream, %.0f ms",(platTime()-t)*1000);}else{LOG("window again failed %x",eglGetError());quitReq=true;}}
+#endif
 bool platVideo(){auto VT=[](const char*n){LOG("load %s %.0f ms",n,(platTime()-platBorn())*1000);};
-    D=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(!D){LOG("egl: no display");return false;}LOG("egl: init");if(!eglInitialize(D,0,0)){LOG("egl: init failed %x",eglGetError());return false;}VT("egl");eglBindAPI(EGL_OPENGL_ES_API);EGLConfig cf;EGLint n=0;
+    D=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(!D){LOG("egl: no display");return false;}LOG("egl: init");if(!eglInitialize(D,0,0)){LOG("egl: init failed %x",eglGetError());return false;}VT("egl");eglBindAPI(EGL_OPENGL_ES_API);EGLConfig&cf=winCf;EGLint n=0;
     for(int ms:{4,0}){EGLint at[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_DEPTH_SIZE,24,EGL_SAMPLE_BUFFERS,ms?1:0,EGL_SAMPLES,ms,EGL_NONE};eglChooseConfig(D,at,&cf,1,&n);if(n)break;}
     if(!n){LOG("egl config failed");return false;}NWindow*w=nwindowGetDefault();nwindowSetDimensions(w,1280,720);S=eglCreateWindowSurface(D,cf,w,0);EGLint ca[]={EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE};C=eglCreateContext(D,cf,EGL_NO_CONTEXT,ca);if(!S||!C||!eglMakeCurrent(D,S,S,C)){LOG("egl failed %x",eglGetError());return false;}glOk=true;VT("context");eglSwapInterval(D,1);LOG("gl: %s",glGetString(GL_RENDERER));
     return true;}
@@ -208,6 +219,7 @@ void platSwap(){STEP("swap");static int bad=0;if(eglSwapBuffers(D,S))bad=0;else{
     {static int k=0;if(k<2&&++k==(shell_.on&&!shell_.cold?2:1))shown=true;}
 #ifdef KEION_SHELL
     if(dispHeld){dispHeld=false;appletSetHandlesRequestToDisplay(false);}
+    winAgain();
     {static int n=0;if(shell_.on&&n<2&&++n==2)smi(23);}   /* the first frame is ready, the daemon's watchdog can relax */
 #endif
 }   /* frames are counted by prof.cpp */
