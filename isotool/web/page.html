@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>K-ON! menu for Switch: builder</title>
+<style>
+:root{--rose:#c83452;--ink:#4a2a30;--cream:#fff8f0;--line:#f0c9cf}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#fde8ea conic-gradient(#fbdee2 25%,#0000 0 50%,#fbdee2 0 75%,#0000 0) 0 0/120px 120px}
+main{max-width:680px;margin:0 auto;padding:40px 20px 60px}h1{font-size:30px;line-height:1.2;margin:0 0 8px;color:var(--rose)}p{margin:0 0 14px}
+.card{background:var(--cream);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:22px;box-shadow:0 8px 24px #7828381a}
+#drop{display:block;border:2px dashed #dc8d9b;border-radius:14px;padding:38px 18px;text-align:center;cursor:pointer}#drop.on,#drop:hover{background:#fdeef0}#drop b{display:block;font-size:20px;color:var(--rose)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}input[type=file]:focus-visible+#drop{outline:3px solid var(--rose)}
+label.opt{display:flex;gap:10px;margin-top:16px;align-items:flex-start}label.opt input{margin-top:6px}
+.bar{height:14px;border-radius:7px;background:#f6d9dd;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--rose);transition:width .4s}
+a.btn{display:inline-block;background:var(--rose);color:#fff;text-decoration:none;border-radius:12px;padding:13px 22px;font-weight:600}
+small{color:#7d5a61}ol{padding-left:22px;margin:16px 0 0}li{margin-bottom:8px}[hidden]{display:none!important}.bad{color:#a01a36;font-weight:600}code{background:#f9e3e6;border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+#lang{text-align:right}#lang button{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--cream);color:var(--ink);border-radius:10px;padding:6px 12px;cursor:pointer}#lang button[aria-pressed=true]{background:var(--rose);color:#fff}
+</style></head><body><main>
+<p id="lang"><button data-l="en">English</button> <button data-l="ru">Русский</button></p>
+<h1 data-t="h1"></h1><p data-t="lead"></p>
+<section class="card" id="a"><input type="file" id="f" accept=".iso,.ISO"><label id="drop" for="f"><b data-t="drop"></b><span data-t="pick"></span></label>
+<label class="opt"><input type="checkbox" id="logo"><span><span data-t="logo"></span><br><small data-t="logo2"></small></span></label></section>
+<section class="card" id="b" hidden><p id="st" aria-live="polite"></p><div class="bar"><i id="i"></i></div><p style="margin-top:14px"><small data-t="wait"></small></p></section>
+<section class="card" id="c" hidden><p><b data-t="done"></b></p><p><a class="btn" id="dl" download="keion-menu-sd.zip" data-t="dl"></a></p>
+<ol><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li><li data-t="s4"></li></ol><p style="margin-top:14px"><small data-t="more"></small></p></section>
+<section class="card" id="e" hidden><p class="bad" id="et"></p><p><a class="btn" href="" onclick="location.reload();return false" data-t="again"></a></p></section>
+</main>
+<script>
+// words of the page; to add a language, add a block here and a button above
+const T={
+ "en": {
+  "h1": "K-ON! menu for Nintendo Switch",
+  "lead": "The menu is put together from your own image of the PSP game K-ON! Houkago Live!!. Everything happens on this computer: no internet is needed and no files are sent anywhere.",
+  "drop": "Drop the ISO of the game here",
+  "pick": "or press to choose the file",
+  "logo": "Add the HTT cup to the power-on screen",
+  "logo2": "Replaces the picture of the Hekate bootloader. Leave it off if you have your own.",
+  "wait": "This usually takes a few minutes. Keep this tab open.",
+  "done": "Done.",
+  "dl": "Download keion-menu-sd.zip",
+  "s1": "Turn the console off and connect its memory card to the computer.",
+  "s2": "If the card has the folder <code>atmosphere/contents/0100000000001000</code>, move it to the computer. It is an old theme or another menu.",
+  "s3": "Unpack the archive right into the root of the card and agree to merge folders.",
+  "s4": "Turn the console on as usual.",
+  "more": "Details, removal and what to do if it does not start are in README.txt inside the archive.",
+  "again": "Try again",
+  "start": "Starting",
+  "stop": "The build has stopped: ",
+  "old": "The browser could not start the build. Update it or open this page in a recent Chrome, Edge or Firefox. "
+ },
+ "ru": {
+  "h1": "Меню K-ON! для Nintendo Switch",
+  "lead": "Меню собирается из вашего образа игры K-ON! Houkago Live!! для PSP. Всё происходит на этом компьютере: интернет не нужен, файлы никуда не отправляются.",
+  "drop": "Перетащите сюда ISO игры",
+  "pick": "или нажмите, чтобы выбрать файл",
+  "logo": "Добавить чашку HTT на экран включения",
+  "logo2": "Заменяет картинку загрузчика Hekate. Если у вас своя заставка, не включайте.",
+  "wait": "Обычно это занимает несколько минут. Не закрывайте вкладку.",
+  "done": "Готово.",
+  "dl": "Скачать keion-menu-sd.zip",
+  "s1": "Выключите приставку и подключите её карту памяти к компьютеру.",
+  "s2": "Если на карте есть папка <code>atmosphere/contents/0100000000001000</code>, перенесите её на компьютер. Это старая тема или другое меню.",
+  "s3": "Распакуйте архив прямо в корень карты и согласитесь объединить папки.",
+  "s4": "Включите приставку как обычно.",
+  "more": "Подробности, удаление и что делать, если не включается, написаны в файле README.ru.txt внутри архива.",
+  "again": "Попробовать снова",
+  "start": "Начинаю",
+  "stop": "Сборка остановилась: ",
+  "old": "Браузер не смог запустить сборку. Обновите его или откройте эту страницу в свежем Chrome, Edge или Firefox. "
+ }
+};
+const MSG={ru:[["Getting the tools ready", "Готовлю инструменты"], ["Opening the image", "Открываю образ"], ["Models and motions of the girls", "Модели и движения девочек"], ["Things of the club", "Вещи клуба"], ["Icons", "Значки"], ["Pictures of the concert", "Картинки концерта"], ["Charts", "Ноты"], ["Voices and sounds", "Голоса и звуки"], ["Photo booth and posters", "Фотобудка и плакаты"], ["Whiteboard", "Белая доска"], ["Stickers", "Наклейки"], ["Concert songs", "Песни концерта"], ["Background music", "Фоновая музыка"], ["Putting the room together", "Собираю комнату"], ["Packing", "Упаковываю"], ["This is not an ISO disc image. If you have a .cso or .zip file, unpack it to .iso first.", "Это не образ диска ISO. Если у вас файл .cso или .zip, сначала распакуйте его в .iso."], ["This ISO is a different game. K-ON! Houkago Live!! for PSP is needed.", "Это ISO другой игры. Нужна K-ON! Houkago Live!! для PSP."], ["The browser ran out of memory. Close other tabs and try again.", "Браузеру не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз."], ["The image opened, but its contents are not what was expected. Most likely the file is incomplete or it is another version of the game (the ordinary Japanese one is needed). Details:", "Образ открылся, но внутри не то, что ожидалось. Скорее всего, файл скачался не полностью или это другая версия игры (нужна обычная японская). Подробность:"], ["Not found in the image:", "В образе не нашлось:"], ["It looks like another version of the game.", "Похоже, это другая версия игры."], ["out of memory", "не хватило памяти"], ["a file in the image is damaged", "файл в образе повреждён"]]};
+let L=(navigator.language||'').startsWith('ru')?'ru':'en',last='';
+const tr=m=>(MSG[L]||[]).reduce((a,[x,y])=>a.replace(x,y),m);
+const words=()=>{document.documentElement.lang=L;for(const e of document.querySelectorAll('[data-t]'))e.innerHTML=T[L][e.dataset.t];for(const b of document.querySelectorAll('#lang button'))b.setAttribute('aria-pressed',b.dataset.l===L);document.getElementById('st').textContent=last?tr(last):T[L].start;};
+for(const b of document.querySelectorAll('#lang button'))b.onclick=()=>{L=b.dataset.l;words();};words();
+const $=i=>document.getElementById(i),show=i=>{for(const x of'abce')$(x).hidden=x!==i;};
+const bytes=async n=>{const e=document.querySelector(`script[data-f="${n}"]`);const r=await fetch('data:application/octet-stream;base64,'+e.textContent.trim());e.remove();return new Uint8Array(await r.arrayBuffer());};
+const fail=s=>{$('et').textContent=s;show('e');};let busy=false;
+async function go(f){if(!f||busy)return;busy=true;show('b');window.onbeforeunload=e=>e.preventDefault();
+  try{const files={};for(const n of [...document.querySelectorAll('script[data-f]')].map(e=>e.dataset.f)){files[n]=await bytes(n);}
+  const w=new Worker(URL.createObjectURL(new Blob([files['worker.js']],{type:'text/javascript'})));
+  const end=()=>{window.onbeforeunload=null;w.terminate();};
+  w.onerror=e=>{end();fail(T[L].old+(e.message||''));};
+  w.onmessage=({data:m})=>{if(m.t==='step'){last=m.s;$('st').textContent=tr(last);$('i').style.width=m.p+'%';}
+    else if(m.t==='done'){end();$('dl').href=URL.createObjectURL(new Blob([m.z],{type:'application/zip'}));show('c');}
+    else{end();fail(m.t==='bad'?tr(m.s):T[L].stop+tr(m.s));}};
+  w.postMessage({files,iso:f,logo:$('logo').checked});}catch(e){fail(T[L].stop+tr(String(e.message||e)));}}
+$('f').onchange=e=>go(e.target.files[0]);const D=document.documentElement;
+D.ondragover=e=>{e.preventDefault();$('drop').classList.add('on');};D.ondragleave=()=>$('drop').classList.remove('on');D.ondrop=e=>{e.preventDefault();go(e.dataTransfer.files[0]);};
+</script>
+<!--PARTS-->
+</body></html>

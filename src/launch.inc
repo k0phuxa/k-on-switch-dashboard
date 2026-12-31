@@ -1,0 +1,6 @@
+// Starting a game
+static void launchDraw(){
+        if(scr==SC_LAUNCH&&gone)black=1;else if(scr==SC_LAUNCH){float t=st();if(launchApp>=0){App&a=apps[launchApp];float s0=zone==Z_TABLE?.95f:.35f,q=(t-s0)/.75f;if(q>0){float k=smooth(q),z=mixf(110,430,k)*(q<1?1:1+(t-s0-.75f)*.25f),fl=std::cos(k*2*PI);rect(0,0,1280,720,Col(1,.93f,.9f,.75f*k));float W=std::max(3.f,z*std::fabs(fl)),x=mixf(700,640,k),y=mixf(300,330,k);for(int i=6;i;i--)rect(x-W/2-i*3,y-z/2+18-i*3,W+i*6,z+i*6,Col(.25f,.05f,.08f,.05f*k),30);rect(x-W/2-9*std::fabs(fl),y-z/2-9,W+18*std::fabs(fl),z+18,Col(1,.99f,.96f),20);if(fl>0||a.tex==0)img(a.tex?a.tex:tWhite.id,x-W/2,y-z/2,W,z,a.tex?Col():Col(.9f,.8f,.75f));else rect(x-W/2,y-z/2,W,z,Col(0xEE8D94),14);float tk=back((q-.3f)/.4f);if(q>.3f){for(int dx=-5;dx<=5;dx+=5)for(int dy=-5;dy<=5;dy+=5)text(F_LOGO,640+dx,640+dy,76*tk,Col(1,.97f,.88f),"いただきます!",1);text(F_LOGO,640,640,76*tk,Col(0xD5304A),"いただきます!",1);}}
+                if(t>s0+1.35f)black=std::min(1.f,black+dt*3.5f);if(t>s0+1.75f){flush();if(!a.hb||1)medClose();string e=platLaunch(a);if(e.empty()){gone=true;}else{note(e);platSound(S_EDGE);setS(SC_ROOM);fly(Z[zone].cam);}}}
+            else{if(t>1.0f)black=std::min(1.f,black+dt*2.2f);if(t>1.75f){int k=-2-launchApp;setS(SC_ROOM);platPower(k);fly(Z[zone].cam);}}}
+}

@@ -1,0 +1,3 @@
+[submodule "lib/pulsar"]
+	path = lib/pulsar
+	url = https://github.com/p-sam/switch-libpulsar

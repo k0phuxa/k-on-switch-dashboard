@@ -1,0 +1,457 @@
+{
+"se_start": [
+"se/common/se01",
+"Menu",
+"2 s rising bright strum; suits \"start\""
+],
+"se_open": [
+"se/common/se02",
+"Menu",
+"four quick plucked notes, ending high; suits \"open\""
+],
+"se_close": [
+"se/common/se03",
+"Menu",
+"four quick plucked notes going down; suits \"close\""
+],
+"se_cursor": [
+"se/common/se04",
+"Menu",
+"single soft bell note; suits cursor"
+],
+"se_select": [
+"se/common/se05",
+"Menu",
+"three quick bell notes; suits \"select\""
+],
+"se_cancel": [
+"se/common/se06",
+"Menu",
+"two quick lower bell notes; suits \"cancel\""
+],
+"se_decide": [
+"se/common/se07",
+"Menu",
+"bright, loud chord; suits \"decide\""
+],
+"se_deny": [
+"se/common/se61",
+"Menu",
+"short, muffled falling chord; suits \"not possible\""
+],
+"se_door_slide": [
+"se/teatime/se26",
+"Room and comic",
+"door, about 1.2 s (tagger: door 0.44)"
+],
+"se_door_shut": [
+"se/teatime/se51",
+"Room and comic",
+"door thud (tagger: door 0.64)"
+],
+"se_plop": [
+"se/teatime/se34",
+"Room and comic",
+"tiny pop, 0.06 s (tagger: plop 0.86); good for speech bubbles or typing"
+],
+"se_plop_double": [
+"se/teatime/se33",
+"Room and comic",
+"two pops"
+],
+"se_plop_double_slow": [
+"se/teatime/se32",
+"Room and comic",
+"two pops 0.5 s apart"
+],
+"se_plop_run": [
+"se/teatime/se53",
+"Room and comic",
+"run of pops"
+],
+"se_boing": [
+"se/live/se21",
+"Room and comic",
+"wobbly spring (tagger: boing 0.48)"
+],
+"se_boing_bell": [
+"se/teatime/se42",
+"Room and comic",
+"wobbly metallic hit (tagger: boing 0.82)"
+],
+"se_boing_low": [
+"se/teatime/se50",
+"Room and comic",
+"low wobbly hit (tagger: boing 0.50)"
+],
+"se_wood": [
+"se/teatime/se52",
+"Room and comic",
+"small wooden click; nearest thing to a cup being put down"
+],
+"se_waves": [
+"se/teatime/se46_a",
+"Room and comic",
+"sea waves (tagger: waves 0.50)"
+],
+"se_birds": [
+"se/teatime/se47",
+"Room and comic",
+"birdsong, 3 s (tagger: chirp 0.75); nice by the window"
+],
+"se_rustle": [
+"se/teatime/se48",
+"Room and comic",
+"5 s of rustling or scraping (tagger: rustle 0.09, so a weak guess)"
+],
+"se_chime_correct": [
+"se/teatime/se24",
+"Chimes and beeps",
+"two double chimes, like a quiz \"correct\""
+],
+"se_chime_soft": [
+"se/teatime/se31",
+"Chimes and beeps",
+"soft long chime"
+],
+"se_chime_doorbell": [
+"se/teatime/se35",
+"Chimes and beeps",
+"four chime chords (tagger: doorbell 0.57)"
+],
+"se_sparkle_rise": [
+"se/teatime/se45",
+"Chimes and beeps",
+"rising run of small bells"
+],
+"se_sparkle": [
+"se/teatime/se59",
+"Chimes and beeps",
+"glittering small bells"
+],
+"se_coin": [
+"se/live/se18",
+"Chimes and beeps",
+"short high clink"
+],
+"se_beep": [
+"se/teatime/se60",
+"Chimes and beeps",
+"plain 2 kHz beep, like a time signal"
+],
+"se_beep_alarm": [
+"se/teatime/se49",
+"Chimes and beeps",
+"fast pulsed beep; alarm"
+],
+"se_guitar_strum_1": [
+"se/teatime/se38",
+"Band and audience",
+"guitar playing"
+],
+"se_guitar_strum_2": [
+"se/teatime/se39",
+"Band and audience",
+"guitar playing"
+],
+"se_guitar_chord": [
+"se/teatime/se28",
+"Band and audience",
+"electric guitar chord"
+],
+"se_bass_note": [
+"se/teatime/se29",
+"Band and audience",
+"bass guitar"
+],
+"se_drum_fill": [
+"se/teatime/se54",
+"Band and audience",
+"drum kit fill"
+],
+"se_applause": [
+"se/live/se13",
+"Band and audience",
+"applause"
+],
+"se_cheer": [
+"se/live/se14",
+"Band and audience",
+"cheering crowd"
+],
+"yui_title": [
+"voice/title/YU/VO_A00001a_C00_YU",
+"Voice: Yui",
+"Keion!"
+],
+"yui_hello": [
+"voice/app/YU/VO_C14101_C00_YU",
+"Voice: Yui",
+"Yahho"
+],
+"yui_morning": [
+"voice/app/YU/VO_C14107_C00_YU",
+"Voice: Yui",
+"Ohayoo"
+],
+"yui_tea": [
+"voice/app/YU/VO_C14021_C00_YU",
+"Voice: Yui",
+"Ocha ni shiyou"
+],
+"yui_goodnight": [
+"voice/app/YU/VO_C14112_C00_YU",
+"Voice: Yui",
+"Oyasumi(nasai)"
+],
+"yui_bye": [
+"voice/app/YU/VO_C14103_C00_YU",
+"Voice: Yui",
+"Baibaai"
+],
+"yui_laugh": [
+"voice/tea time/YU/VO_T06045_C00_YU",
+"Voice: Yui",
+"nhahaha"
+],
+"yui_surprise": [
+"voice/tea time/YU/VO_T06039_C00_YU",
+"Voice: Yui",
+"Nanda kore!"
+],
+"yui_yay": [
+"voice/tea time/YU/VO_T06002_C00_YU",
+"Voice: Yui",
+"Waai!"
+],
+"yui_huh": [
+"voice/tea time/YU/VO_T06012_C00_YU",
+"Voice: Yui",
+"Are?"
+],
+"yui_yummy": [
+"voice/tea time/YU/VO_T06038_C00_YU",
+"Voice: Yui",
+"Oishii"
+],
+"mio_title": [
+"voice/title/MI/VO_A00001a_C01_MI",
+"Voice: Mio",
+"Keion!"
+],
+"mio_hello": [
+"voice/app/MI/VO_C14101_C01_MI",
+"Voice: Mio",
+"Do, doumo"
+],
+"mio_morning": [
+"voice/app/MI/VO_C14107_C01_MI",
+"Voice: Mio",
+"Ohayo"
+],
+"mio_tea": [
+"voice/app/MI/VO_C14021_C01_MI",
+"Voice: Mio",
+"Ocha ni suru ka"
+],
+"mio_goodnight": [
+"voice/app/MI/VO_C14112_C01_MI",
+"Voice: Mio",
+"Oyasumi(nasai)"
+],
+"mio_bye": [
+"voice/app/MI/VO_C14103_C01_MI",
+"Voice: Mio",
+"Mata na"
+],
+"mio_laugh": [
+"voice/tea time/MI/VO_T06005_C01_MI",
+"Voice: Mio",
+"hehehe"
+],
+"mio_surprise": [
+"voice/tea time/MI/VO_T06009_C01_MI",
+"Voice: Mio",
+"A!"
+],
+"mio_yay": [
+"voice/tea time/MI/VO_T06002_C01_MI",
+"Voice: Mio",
+"Waai!"
+],
+"mio_huh": [
+"voice/tea time/MI/VO_T06012_C01_MI",
+"Voice: Mio",
+"Aree?"
+],
+"mio_yummy": [
+"voice/tea time/MI/VO_T06038_C01_MI",
+"Voice: Mio",
+"Oishii!"
+],
+"ritsu_title": [
+"voice/title/RI/VO_A00001_C02_RI",
+"Voice: Ritsu",
+"Keion!"
+],
+"ritsu_hello": [
+"voice/app/RI/VO_C14101_C02_RI",
+"Voice: Ritsu",
+"Oosu"
+],
+"ritsu_morning": [
+"voice/app/RI/VO_C14107_C02_RI",
+"Voice: Ritsu",
+"Ohayoo"
+],
+"ritsu_tea": [
+"voice/app/RI/VO_C14021_C02_RI",
+"Voice: Ritsu",
+"Ocha ni shiyou zee"
+],
+"ritsu_goodnight": [
+"voice/app/RI/VO_C14112_C02_RI",
+"Voice: Ritsu",
+"Oyasumi(nasai)"
+],
+"ritsu_bye": [
+"voice/app/RI/VO_C14103_C02_RI",
+"Voice: Ritsu",
+"Jaa naa"
+],
+"ritsu_laugh": [
+"voice/tea time/RI/VO_T06006_C02_RI",
+"Voice: Ritsu",
+"hihihi"
+],
+"ritsu_surprise": [
+"voice/tea time/RI/VO_T06039_C02_RI",
+"Voice: Ritsu",
+"Nanda kore?"
+],
+"ritsu_yay": [
+"voice/tea time/RI/VO_T06011_C02_RI",
+"Voice: Ritsu",
+"Yattaa"
+],
+"ritsu_huh": [
+"voice/tea time/RI/VO_T06012_C02_RI",
+"Voice: Ritsu",
+"Are?"
+],
+"ritsu_yummy": [
+"voice/tea time/RI/VO_T06038_C02_RI",
+"Voice: Ritsu",
+"Umee!"
+],
+"tsumugi_title": [
+"voice/title/MU/VO_A00001_C03_MU",
+"Voice: Tsumugi",
+"Keion!"
+],
+"tsumugi_hello": [
+"voice/app/MU/VO_C14101_C03_MU",
+"Voice: Tsumugi",
+"Irasshaimase"
+],
+"tsumugi_morning": [
+"voice/app/MU/VO_C14107_C03_MU",
+"Voice: Tsumugi",
+"Ohayou gozaimasu"
+],
+"tsumugi_tea": [
+"voice/app/MU/VO_C14021_C03_MU",
+"Voice: Tsumugi",
+"Ocha ni shimashou"
+],
+"tsumugi_goodnight": [
+"voice/app/MU/VO_C14112_C03_MU",
+"Voice: Tsumugi",
+"Oyasumi(nasai)"
+],
+"tsumugi_bye": [
+"voice/app/MU/VO_C14103_C03_MU",
+"Voice: Tsumugi",
+"Mata kite ne"
+],
+"tsumugi_laugh": [
+"voice/tea time/MU/VO_T06005_C03_MU",
+"Voice: Tsumugi",
+"hehehe"
+],
+"tsumugi_surprise": [
+"voice/tea time/MU/VO_T06009_C03_MU",
+"Voice: Tsumugi",
+"Ha!"
+],
+"tsumugi_yay": [
+"voice/tea time/MU/VO_T06040_C03_MU",
+"Voice: Tsumugi",
+"Maa, ureshii!"
+],
+"tsumugi_huh": [
+"voice/tea time/MU/VO_T06012_C03_MU",
+"Voice: Tsumugi",
+"Ara?"
+],
+"tsumugi_yummy": [
+"voice/tea time/MU/VO_T06038_C03_MU",
+"Voice: Tsumugi",
+"Oishii!"
+],
+"azusa_title": [
+"voice/title/AZ/VO_A00001_C04_AZ",
+"Voice: Azusa",
+"Keion!"
+],
+"azusa_hello": [
+"voice/app/AZ/VO_C14101_C04_AZ",
+"Voice: Azusa",
+"Konnichiwa"
+],
+"azusa_morning": [
+"voice/app/AZ/VO_C14107_C04_AZ",
+"Voice: Azusa",
+"Ohayou gozaimasu"
+],
+"azusa_tea": [
+"voice/app/AZ/VO_C14021_C04_AZ",
+"Voice: Azusa",
+"Ocha no jikan desu ne"
+],
+"azusa_goodnight": [
+"voice/app/AZ/VO_C14112_C04_AZ",
+"Voice: Azusa",
+"Oyasumi(nasai)"
+],
+"azusa_bye": [
+"voice/app/AZ/VO_C14103_C04_AZ",
+"Voice: Azusa",
+"Otsukaresama desu"
+],
+"azusa_laugh": [
+"voice/tea time/AZ/VO_T06005_C04_AZ",
+"Voice: Azusa",
+"hehehe"
+],
+"azusa_surprise": [
+"voice/tea time/AZ/VO_T06009_C04_AZ",
+"Voice: Azusa",
+"A..."
+],
+"azusa_yay": [
+"voice/tea time/AZ/VO_T06021_C04_AZ",
+"Voice: Azusa",
+"Yarimashita!"
+],
+"azusa_huh": [
+"voice/tea time/AZ/VO_T06012_C04_AZ",
+"Voice: Azusa",
+"Are?"
+],
+"azusa_yummy": [
+"voice/tea time/AZ/VO_T06038_C04_AZ",
+"Voice: Azusa",
+"Oishii desu"
+]
+}

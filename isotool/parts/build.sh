@@ -1,0 +1,7 @@
+set -e
+cd /b; [ -d ff ] || { mkdir ff; tar xJf /dl/ffmpeg-7.1.1.tar.xz -C ff --strip-components=1; }
+cd ff; [ -f config.h ] || emconfigure ./configure --cc=emcc --ar=emar --ranlib=emranlib --nm=emnm --target-os=none --arch=x86_32 --enable-cross-compile --disable-everything --disable-programs --disable-doc --disable-avformat --disable-avfilter --disable-avdevice --disable-swscale --disable-postproc --disable-network --disable-pthreads --disable-asm --disable-inline-asm --disable-stripping --disable-debug --disable-autodetect --enable-decoder=atrac3p --extra-cflags=-O3 > /b/conf.log 2>&1
+make -j3 libavcodec/libavcodec.a libavutil/libavutil.a libswresample/libswresample.a > /b/make.log 2>&1 || { tail -20 /b/make.log; exit 1; }
+cd /c; emcc -O3 -c song.c -I/b/ff -sUSE_VORBIS=1 -sUSE_OGG=1 -o /b/song.o; emcc -O3 -c crilayla.c -o /b/crilayla.o; em++ -std=c++17 -O3 -c stick.cpp -o /b/stick.o
+em++ -O3 /b/song.o /b/crilayla.o /b/stick.o /b/ff/libavcodec/libavcodec.a /b/ff/libswresample/libswresample.a /b/ff/libavutil/libavutil.a -sUSE_VORBIS=1 -sUSE_OGG=1 -sMODULARIZE -sEXPORT_ES6 -sSINGLE_FILE -sENVIRONMENT=worker,web,node -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=64MB -sSTACK_SIZE=4MB -sMAXIMUM_MEMORY=2GB -sEXPORTED_FUNCTIONS=_malloc,_free,_layla,_song,_song_out,_bgm,_stick,_stick_out,_stick_w,_stick_h -sEXPORTED_RUNTIME_METHODS=HEAPU8 -o codec.mjs
+ls -la codec.mjs; grep -n "define CONFIG_GPL\|define FFMPEG_LICENSE" /b/ff/config.h

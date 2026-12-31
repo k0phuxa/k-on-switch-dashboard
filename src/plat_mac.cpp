@@ -1,0 +1,57 @@
+// Desktop version: the same room with sample data. Test script: --run "R . A !shot"
+#include "plat.h"
+#include "media.h"
+#include "prof.h"
+#include <dirent.h>
+#include <cstdarg>
+#include <cstring>
+#include <algorithm>
+#include <SDL2/SDL.h>
+static void acb(void*,Uint8*,int);
+#include <map>
+#include <sstream>
+#include <fstream>
+#include <iterator>
+extern "C" int stbi_write_dummy;
+static SDL_Window*W;static std::vector<std::string> scr;static size_t si=0;static double t0,nextT=0;static bool quit=false;static std::map<std::string,std::string> kv;std::string gRoot;static bool rec=false;static FILE*pipe_=nullptr;static double vt=0;
+int gArgc;char**gArgv;static Sys sy;
+static bool vtm=false;static int slowMs=0;double platTime(){return rec||vtm?vt:(SDL_GetPerformanceCounter()/(double)SDL_GetPerformanceFrequency()-t0);}
+std::string platRes(const std::string&f){return gRoot+(f.rfind("demo/",0)==0?"/":f.rfind("fonts/",0)==0?"/":"/romfs/")+f;}
+bool platInit(){gRoot=gArgv[0];gRoot=gRoot.substr(0,gRoot.rfind('/'))+"/..";for(int i=1;i+1<gArgc;i++){std::string a=gArgv[i];if(a=="--run"){std::istringstream s(gArgv[i+1]);std::string x;while(s>>x)scr.push_back(x);}if(a=="--rec"){rec=true;std::string c=std::string("/opt/local/bin/ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgba -s 1280x720 -r 30 -i - -vf vflip -c:v libx264 -crf 19 -pix_fmt yuv420p ")+gArgv[i+1];pipe_=popen(c.c_str(),"w");}if(a=="--set"){std::string v=gArgv[i+1];auto e=v.find('=');kv[v.substr(0,e)]=v.substr(e+1);}}
+    vtm=kv.count("vt");if(kv.count("slow"))slowMs=atoi(kv["slow"].c_str());if(kv.count("prof"))profOn=atoi(kv["prof"].c_str());
+    SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER|SDL_INIT_AUDIO);{static const char*W[S_NUM]={"focus","ok","back","zone","game","edge","open","toggle","knob","step","pop","grow","crash","shrink","shutter","tape","home"};int k=0;for(int i=0;i<S_NUM;i++)k+=sfxLoad(i,platRes(std::string("snd/")+W[i]+".wav"));printf("sfx %d/%d\n",k,(int)S_NUM);if(!scr.empty())SDL_setenv("SDL_AUDIODRIVER","dummy",1);SDL_AudioSpec a{};a.freq=48000;a.format=AUDIO_S16SYS;a.channels=2;a.samples=512;a.callback=acb;if(!SDL_OpenAudio(&a,NULL))SDL_PauseAudio(0);}SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS,1);SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES,4);W=SDL_CreateWindow("K-ON room",80,80,1280,720,SDL_WINDOW_OPENGL|(scr.empty()?0:SDL_WINDOW_HIDDEN));if(!W||!SDL_GL_CreateContext(W)){fprintf(stderr,"%s\n",SDL_GetError());return false;}SDL_GL_SetSwapInterval(scr.empty()?1:0);t0=SDL_GetPerformanceCounter()/(double)SDL_GetPerformanceFrequency();
+    sy.ssid="Sakuragaoka-5G";sy.ip="10.0.0.42";sy.online=true;sy.signal=3;sy.fw="21.0.0";sy.ams="1.10.0";sy.nick="Yui";sy.sdFree=26;sy.sdTotal=119;sy.nandFree=11;sy.nandTotal=26;return true;}
+bool platVideo(){return true;}double platBorn(){return 0;}void platExit(){medClose();SDL_CloseAudio();if(pipe_)pclose(pipe_);SDL_Quit();}
+static void shot(const std::string&n){std::vector<uint8_t> p(1280*720*3);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(0,0,1280,720,GL_RGB,GL_UNSIGNED_BYTE,p.data());std::ofstream f(n+".ppm",std::ios::binary);f<<"P6 1280 720 255\n";for(int y=719;y>=0;y--)f.write((char*)&p[y*1280*3],1280*3);}
+extern bool sfxOn;static std::vector<uint32_t> eQ;void platEarly(bool on){if(on){std::string v;if(platStoreGet("early",v))for(char c:v)eQ.push_back(c=='R'?B_RIGHT:c=='L'?B_LEFT:c=='A'?B_A:c=='B'?B_B:c==']'?B_R:0);}}void platTilt(float,float){}bool gLeave=false;
+static int pn=0;static std::pair<float,float> pt[10];bool platFrame(Input&in){in=Input();static std::map<std::string,uint32_t> N{{"L",B_LEFT},{"R",B_RIGHT},{"U",B_UP},{"D",B_DOWN},{"A",B_A},{"B",B_B},{"X",B_X},{"Y",B_Y},{"[",B_L},{"]",B_R},{"{",B_ZL},{"}",B_ZR},{"+",B_PLUS},{"-",B_MINUS}};
+    vt+=vtm?1/60.:1/30.;if(vtm){static int n=0;if(n++<90)SDL_Delay(n==2?1500:12);}SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)quit=true;if(e.type==SDL_KEYDOWN){static std::map<int,uint32_t> K{{SDLK_LEFT,B_LEFT},{SDLK_RIGHT,B_RIGHT},{SDLK_UP,B_UP},{SDLK_DOWN,B_DOWN},{SDLK_RETURN,B_A},{SDLK_ESCAPE,B_B},{SDLK_x,B_X},{SDLK_y,B_Y},{SDLK_q,B_L},{SDLK_e,B_R},{SDLK_1,B_ZL},{SDLK_3,B_ZR},{SDLK_m,B_PLUS},{SDLK_n,B_MINUS}};auto i=K.find(e.key.keysym.sym);if(i!=K.end())in.down|=i->second;}if(e.type==SDL_MOUSEBUTTONDOWN){in.tap=true;in.tx=e.button.x;in.ty=e.button.y;}}{in.tn=pn;for(int i=0;i<pn;i++)in.t[i]={i,pt[i].first,pt[i].second};}{int mx,my;if(SDL_GetMouseState(&mx,&my)&1){in.tn=1;in.t[0]={0,(float)mx,(float)my};}}
+    int mx,my;if(scr.empty()){SDL_GetMouseState(&mx,&my);in.gx=(mx/640.f-1)*.5f;in.gy=(my/360.f-1)*.5f;}
+    if(!scr.empty()&&platTime()>=nextT){if(si>=scr.size())return false;std::string s=scr[si++];nextT=platTime()+(vtm?.1:.12);if(s[0]=='!')shot(s.substr(1));else if(s[0]=='=')profScene(s.c_str()+1);else if(s[0]=='~')nextT=platTime()+atof(s.c_str()+1);else if(s=="H")in.home=true;else if(s=="Q")gLeave=true;else if(s[0]=='P'){int was=pn;pn=0;const char*q=s.c_str()+1;while(*q&&pn<10){float x=strtof(q,(char**)&q);if(*q!=',')break;q++;float y=strtof(q,(char**)&q);pt[pn++]={x,y};if(*q=='/')q++;}if(pn&&!was){in.tap=true;in.tx=pt[0].first;in.ty=pt[0].second;}}else if(N.count(s))in.down|=N[s];}if(!eQ.empty()&&!in.down){static int n=0;if(n++){in.down=eQ[0];eQ.erase(eQ.begin());}}return !quit;}
+void platSwap(){if(pipe_){static std::vector<uint8_t> p(1280*720*4);glReadPixels(0,0,1280,720,GL_RGBA,GL_UNSIGNED_BYTE,p.data());fwrite(p.data(),1,p.size(),pipe_);}SDL_GL_SwapWindow(W);}
+void platAppInfo(const App&a,AppInfo&i){i.base=i.sd=6200000000ull;i.patch=410000000;i.ver="1.0.4";i.author="Sakuragaoka";i.launches=31;}std::string platAppDelete(const App&){return"";}
+time_t platNow();void platApps(std::vector<App>&v){struct D{const char*n,*i;int m;bool h;};for(auto&d:{D{"Minecraft","mc",3840,0},D{"Persona 5 Royal","p5",5220,0},D{"Burnout Paradise","bp",1260,0},D{"Moorhuhn Kart","mk",360,0},D{"NFS Most Wanted","nf",720,0},D{"RetroArch","ra",0,1},D{"DBI","db",0,1},D{"Daybreak","dy",0,1},D{"ThemezerNX","tz",0,1},D{"NXThemes Installer","nt",0,1},D{"Ultrahand Reload","ul",0,1}}){App a;a.id=v.size()+1;a.name=d.n;a.path=d.i;a.hb=d.h;a.minutes=d.m;a.last=100-v.size();v.push_back(a);}auto g=kv.find("games");if(g!=kv.end()){size_t n=atoi(g->second.c_str());std::vector<App> o;for(size_t i=0;i<n;i++){App a=v[i%5];a.id=i<5?i+1:100+i;if(i>4){a.name=(i%3?"The Legend of a Very Long Title: Director's Cut ":"Game ")+std::to_string(i);a.minutes=(int)(i*37%900);a.last=(uint64_t)platNow()-i*86400ull*13;}o.push_back(a);}for(auto&a:v)if(a.hb)o.push_back(a);v.swap(o);}}
+void platLoadApp(App&a){std::ifstream f(platRes("demo/i_"+a.path+".jpg"),std::ios::binary);a.icon.assign(std::istreambuf_iterator<char>(f),{});a.loaded=true;}
+/* --set slow=30: the services answer as slowly as on the console */
+void platSys(Sys&s){if(slowMs)SDL_Delay(slowMs);s=sy;}void platBright(float v){sy.bright=v;}void platVol(float v){sy.vol=v;}bool platToggle(Tog t,bool v){(t==T_AUTOB?sy.autob:t==T_WIFI?sy.wifi:t==T_BT?sy.bt:t==T_NFC?sy.nfc:t==T_DARK?sy.dark:sy.autosleep)=v;if(t==T_WIFI)sy.online=v;return true;}
+extern "C" unsigned char*stbi_load(char const*,int*,int*,int*,int);
+void platShots(std::vector<Shot>&o){o.clear();for(int i=0;i<14;i++){Shot s;s.movie=i%5==2;s.app=i%3+1;s.y=2026;s.mo=12;s.d=27-i;s.h=18;s.mi=i*3;s.st=i&1;s.size=300000;o.push_back(s);}}bool platShotDelete(int){return true;}bool platShotCopy(int){return true;}
+void*platMovieOpen(int,int64_t&n){FILE*f=fopen(platRes("demo/clip.mp4").c_str(),"rb");if(!f)return nullptr;fseeko(f,0,SEEK_END);n=ftello(f);return f;}int platMovieRead(void*p,int64_t o,uint8_t*b,int n){fseeko((FILE*)p,o,SEEK_SET);return(int)fread(b,1,n,(FILE*)p);}void platMovieClose(void*p){fclose((FILE*)p);}
+void platFiles(const char*d,const char*ex,int,std::vector<std::string>&o){DIR*D=opendir(platRes(std::string("demo/")+(strrchr(d,'/')?strrchr(d,'/')+1:d)).c_str());if(!D)return;while(dirent*e=readdir(D)){std::string n=e->d_name;auto q=n.rfind('.');if(n[0]!='.'&&q!=std::string::npos&&strstr(ex,(n.substr(q)+".").c_str()))o.push_back(platRes(std::string("demo/")+(strrchr(d,'/')?strrchr(d,'/')+1:d))+"/"+n);}closedir(D);std::sort(o.begin(),o.end());}
+void platLog(const char*f,...){va_list a;va_start(a,f);vprintf(f,a);va_end(a);puts("");fflush(stdout);}void platAudio(bool){}int platAudioDelay(){return 1024;}void mediaPull(int16_t*,int);static void acb(void*,Uint8*s,int n){mediaPull((int16_t*)s,n/4);static FILE*f=getenv("KEION_PCM")?fopen(getenv("KEION_PCM"),"wb"):nullptr;if(f){fwrite(s,1,n,f);fflush(f);}}   /* KEION_PCM=file: record all sound for tests */
+static Bg bgS;bool platBgStart(){bgS.ok=true;return true;}void platBg(Bg&b){if(slowMs)SDL_Delay(slowMs/2);b=bgS;}void platBgPlay(const std::vector<std::string>&v,int k){bgS.ok=true;bgS.playing=true;bgS.path=v[k];bgS.count=(int)v.size();bgS.dur=200;bgS.pos=20;}void platBgCmd(int c){if(!c)bgS.playing=!bgS.playing;if(c==3)bgS=Bg{true};}
+bool platShot(int i,bool,std::vector<uint8_t>&o,int&w,int&h){i%=4;int n;auto p=stbi_load(platRes("demo/shot"+std::to_string(i+1)+".jpg").c_str(),&w,&h,&n,4);if(!p)return false;o.assign(p,p+w*h*4);free(p);return true;}
+void platSound(Snd s){sfxPlay(s);}bool platSoundReady(){return true;}void platRumble(){}std::string platLaunch(const App&a){printf("LAUNCH %s\n",a.name.c_str());return "Games do not start on a computer";}Shell&platShell(){static Shell s;static bool i=false;if(!i){i=true;std::string v;if(platStoreGet("shell",v)){s.on=true;s.cold=platStoreGet("cold",v);platStoreGet("shell",v);s.running=atoi(v.c_str());}}return s;}void platCmd(Cmd c){printf("CMD %d\n",(int)c);if(c==C_CLOSE)platShell().running=0;}void platControllers(){printf("CONTROLLERS\n");}void platPower(int k){printf("POWER %d\n",k);quit=true;}void platScreen(bool on){printf("SCREEN %d\n",on);}
+bool platStoreGet(const char*k,std::string&v){auto i=kv.find(k);if(i==kv.end()){if(!strcmp(k,"state")&&kv.count("keep")){std::ifstream f("/tmp/keion-state.txt");return(bool)std::getline(f,v);}return false;}v=i->second;return true;}void platStoreSet(const char*k,const std::string&v){kv[k]=v;if(!strcmp(k,"state")&&kv.count("keep"))std::ofstream("/tmp/keion-state.txt")<<v;}
+
+void platLock(bool){}void platInterval(int n){static int o=1;if(o!=n&&scr.empty())SDL_GL_SetSwapInterval(n);if(o!=n)printf("INTERVAL %d\n",n);o=n;}
+time_t platNow(){auto i=kv.find("now");return i==kv.end()?time(0):(time_t)atoll(i->second.c_str());}
+void platWorker(int){}void platBoost(bool){}std::string platData(const char*f){return std::string("/tmp/keion-")+f;}double platUptime(){return platTime()+100;}
+void platHistory(std::vector<PlaySpan>&o){o.clear();if(kv.count("hist")&&kv["hist"]=="0")return;time_t n=platNow();unsigned r=7;auto R=[&]{r=r*1103515245u+12345;return(r>>16)&0x7fff;};for(int d=120;d>=0;d--){if(R()%4==0)continue;for(int k=1+R()%3;k--;){PlaySpan s;s.app=1+R()%5;s.start=(uint64_t)(n-d*86400ll-(R()%50000));s.secs=600+R()%7000;if(s.start+s.secs<(uint64_t)n)o.push_back(s);}}std::sort(o.begin(),o.end(),[](const PlaySpan&a,const PlaySpan&b){return a.start<b.start;});}
+std::string platWeb(const std::string&u){printf("WEB %s\n",u.c_str());return "";}
+/* --set kb=text: what the user "typed"; cancel without it */
+std::string platKeyboard(const std::string&t,const std::string&i,bool&ok,int){std::string v;ok=platStoreGet("kb",v);printf("KEYBOARD %s [%s] -> %s\n",t.c_str(),i.c_str(),ok?v.c_str():"cancel");return ok?v:i;}
+
+
+
+std::string platSysLang(){const char*e=getenv("KEION_LANG");return e?e:"ru";}

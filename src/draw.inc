@@ -1,0 +1,21 @@
+// Shared drawing helpers: sheet, card, circle, hints at the bottom, rows on the little screen
+static Col tint(){return tod<1?Col(1,mixf(1,.86f,tod),mixf(.98f,.72f,tod)):Col(mixf(1,.84f,tod-1),mixf(.86f,.72f,tod-1),mixf(.72f,.6f,tod-1));}
+static void sweet(int idx,float x,float y,float z,V3 right,float s,float eaten,float op){Sw&w=sw[idx%10];Col c=fade(tint(),op);M4 fl=basis({1,0,0},{0,1,0},{0,0,1},{x,y,.756f});float bl=.18f;quad3(fl,-bl,-bl*.55f,bl,bl*.6f,tBlob.id,Col(.12f,.02f,.03f,.55f*op/(1+(z-.756f)*6)));
+    M4 m=basis(right,norm(V3{0,.12f,1}),{0,-1,0},{x,y,z});if(!w.own){float h=.25f*s*tPlate.h/tPlate.w;quad3(m,-.125f*s,-.02f,.125f*s,-.02f+h,tPlate.id,c);}
+    float W=w.w*s,h=W*w.t.h/w.t.w,b=w.own?-.02f:.022f*s;if(eaten>0)bite(eaten,w.bx,w.by);quad3(m,-W/2,b,W/2,b+h,w.t.id,c);if(eaten>0)bite(0,0,0);}
+static void card(const M4&m,GLuint t,float s,float op){Col c=fade(tint(),op);quad3(m,-s/2-.007f+.006f,-s/2-.007f-.008f,s/2+.007f+.006f,s/2+.007f-.008f,tBlob.id,Col(0,0,0,.4f*op));quad3(m,-s/2-.006f,-s/2-.006f,s/2+.006f,s/2+.006f,tWhite.id,Col(c.r*.97f,c.g*.95f,c.b*.9f,op));quad3(m,-s/2,-s/2,s/2,s/2,t?t:tWhite.id,t?c:Col(.8f,.75f,.7f,op));}
+static void paper(float x,float y,float w,float h){uiPanel(x,y,w,h);for(float q=y+72;q<y+h-26;q+=62)rect(x+30,q,w-60,1.5f,Col(0x9FB0CF,.55f));}
+static void circle(float x,float y,float w,float h,float t){t=clamp01(t);int n=(int)(46*t);float px=0,py=0;for(int i=0;i<=n;i++){float a=-2.6f+i/46.f*6.9f,r=1+.04f*std::sin(a*1.7f);float X=x+w/2+std::cos(a)*w/2*r,Y=y+h/2+std::sin(a)*h/2*r+i*.06f;if(i){float dx=X-px,dy=Y-py,l=std::hypot(dx,dy);img(tWhite.id,(X+px)/2-l/2-.8f,(Y+py)/2-1.7f,l+1.6f,3.4f,Col(0xD2354F,.92f),M_IMG,std::atan2(dy,dx));}px=X;py=Y;}}
+static bool hintsOn=true;   // switch in the synthesizer
+static void hint(std::initializer_list<std::pair<const char*,const char*>> h){if(hintsOn)uiHintBar(h.begin(),(int)h.size(),uiHintK());}   // icons and words in one strip; hides by itself
+// label above the selected object, x y = where the tail points
+static void itemLabel(float x,float y,const string&n,const string&s,float a){if(a<=0||!uiReady())return;float w=std::max(std::max(textW(F_UI,24,n),textW(F_HAND,23,s))+44,120.f),X=std::max(14.f,std::min(1266-w,x-w/2)),h=66,Y=std::max(92.f,y)-h-14-(1-a)*10;uiLabel(X,Y,w,h,x,a);text(F_UI,X+w/2,Y+30,24,Col(0xC02C45,a),n,1);text(F_HAND,X+w/2,Y+54,23,Col(0x4A3540,a),s,1);}
+// tag with the corner name, slides in from the left
+static void zoneTag(int z,const char*n,float a){if(a<=0||!uiReady())return;static const char*const S[]={"guitar","cake","tea","radio","key","lyrics"};float k=smooth(a),w=textW(F_HAND,38,n)+150,x=mixf(-w-60,-14,k),y=584;uiTag(x,y,w,58,UI_PINK,1);uiSticker(S[z%6],x+70,y+27,86,-.10f);text(F_HAND,x+122,y+42,38,Col(0x9E1F38,.5f),n);text(F_HAND,x+122,y+40.5f,38,Col(0xFFF8F2),n);}
+// clock and tea in the upper right: a cup instead of a battery
+static void clockTag(float a){if(a<=0||!uiReady())return;string c=clockS(),b=std::to_string(sy.battery)+"%";bool low=sy.battery<=15&&!sy.charging;float cw=textW(F_HAND,32,c),bw=textW(F_UI,21,b),w=26+cw+16+56+bw+12+30+24,x=1264-w,y=14-(1-a)*24;uiTag(x,y,w,50,UI_PAPER,a);float q=x+26;uiCup(q+cw+18,y+8,34,sy.battery/100.f,a*(low?.6f+.4f*std::sin((float)now*4):1));if(sy.charging)uiIcon("plus",q+cw+56,y+13,15,Col(0x2F9E6B,a));uiIcon(sy.online?"wifi":"wifi_off",x+w-38,y+25,28,sy.online?Col(0x5C1F2B,a):Col(0x5C1F2B,.45f*a));
+    text(F_HAND,q,y+36,32,Col(0x5C1F2B,a),c);text(F_UI,q+cw+16+56,y+33,21,low?Col(0xE0304E,a):Col(0x5C1F2B,a),b);}
+// curtain between scenes: checkered cloth and a cup, or a cassette with the game's name when it starts
+static void curtain(float k,const string&t,float turn){if(k<=0)return;uiCheck(0,0,1280,720,k);uiPanel(30,30,1220,660,UI_PAPER,k*.55f);img(tBlob.id,400,470,480,90,Col(.45f,.15f,.25f,.30f*k));uiCassette(640,318,470,t,turn,k);uiSticker("ribbon",852,206,96,.25f,k);uiSticker("note_blue",424,452,70,-.2f+.08f*std::sin(turn),k);text(F_LOGO,640,590,42,Col(0xC83452,k),"放課後ティータイム",1);}
+static void lcdLine(int i,const string&a,const string&b){float y=198+i*32.f;Col k(0x0A2348);text(F_MONO,394,y,23,k,a);text(F_MONO,886,y,23,k,b,2);}
+static void bar(int i,float v){float y=180+i*32.f;rect(394,y,492,18,Col(0x0A2348,.22f));rect(396,y+2,488*clamp01(v),14,Col(0x0A2348));}

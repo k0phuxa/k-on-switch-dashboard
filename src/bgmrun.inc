@@ -1,0 +1,20 @@
+// ---- background music of the menu: quiet, gives way to the cassette, video, concert and in-game music, then goes on from the same place ----
+static string bmCur,bmDir="sdmc:/music";static double bmPos=0,bmT0=-1,bmLeft=-99,bmGap=0,bmPau=-99;static float bmHeard=0;static bool bmOpen=false,bmSw=false,bmOn=false,bmAsk=false;static int bmFail=0;static std::vector<string> bmL,bmLN;static bool bmLGot=false;static std::vector<string> bmHist;
+static std::vector<string> bmPlan(){static const std::vector<string> D={"01","05","13","06","08","03"},E={"03","16","05","17","11","13"},N={"02","11","17","16"};return tod<.7f?D:tod<1.6f?E:N;}   // chosen by measurements: softer and darker in the evening and at night
+static void bmFolder(){if(bmAsk)return;bmAsk=true;string d=bmDir;bgRun([d]{std::vector<MFile> f;mfWalk(d,MEXT,4,f);std::lock_guard<std::mutex> l(scM);bmLN.clear();for(auto&x:f)bmLN.push_back(x.path);bmLGot=true;});}
+static string bmPick(){auto v=bgmSrc==1?bmL:bmPlan();if(v.empty())return"";std::vector<string> q;for(auto&s:v)if(std::find(bmHist.begin(),bmHist.end(),s)==bmHist.end())q.push_back(s);if(q.empty()){string l=bmHist.empty()?"":bmHist.back();bmHist.clear();for(auto&s:v)if(s!=l)q.push_back(s);if(q.empty())q=v;}string s=q[rand()%q.size()];bmHist.push_back(s);return s;}
+static double bmAt(){return bmOpen?ambPos():bmPos;}
+static float bmGain(){return bgmVol*bgmVol*(bgmSrc==1?.36f:.9f);}
+static bool bmWant(){const MInfo&m=medInfo();if(bgmSrc==2||bgmVol<.01f||now-bmLeft<5||scr==SC_LAUNCH||scr==SC_LIVE||scr==SC_DARK)return false;if(!bgKnown||(!bg.ok&&now-bmT0<3)||bg.playing)return false;if(m.open&&(m.video||m.playing)){bmPau=now;return false;}if(m.open&&(scr==SC_RADIO||now-bmPau<15))return false;return!slept;}   // cassette paused: 15 more seconds of silence
+static void bgmStart(){string v;if(platStoreGet("bgm",v)){int s=0;float q=.5f;if(sscanf(v.c_str(),"%d %f",&s,&q)==2){bgmSrc=std::max(0,std::min(2,s));bgmVol=clamp01(q);}}if(platStoreGet("bgmdir",v)&&!v.empty())bmDir=v;bmT0=now;bmGap=now+.8;if(bgmSrc==1)bmFolder();}   // once, when the room has finished loading
+static void bgmTick(){if(bmT0<0)return;if(bmAsk){std::lock_guard<std::mutex> l(scM);if(bmLGot){bmLGot=bmAsk=false;bmL.swap(bmLN);bmFail=0;}}bool w=bmWant();static float g=-1;
+    if(bmOpen&&ambFailed()){bmOpen=false;bmCur="";bmFail++;bmGap=now+1;}if(w&&bmOpen&&!bmSw){bmHeard+=dt;if(bgmSrc==1?ambEnded():bmHeard>130&&ambLoops()>0)bmSw=true;}
+    float t=w&&!bmSw&&bmOpen?bmGain():0;if(t!=g){bool up=t>g;ambGain(t,t<=0?(bmSw&&w?2.6f:.8f):up&&g<=0?2.4f:.3f);g=t;}
+    if(bmSw&&ambQuiet()){bmSw=bmOpen=false;bmCur="";bmGap=now+1.2;}
+    if(w&&!bmOpen&&now>bmGap&&bmFail<5){bool rest=!bmCur.empty();if(!rest){bmCur=bmPick();bmPos=0;bmHeard=0;}if(bmCur.empty()){bmGap=now+2;return;}ambOpen(bgmSrc==1?mfReal(bmCur):platRes("bgm/"+bmCur+".ogg"),bmPos,bgmSrc!=1);bmOpen=true;platLog("bgm: %s from %.1f",bmCur.c_str(),bmPos);}}   // every frame
+static bool bgmNow(string&c){if(!bmOpen||bmSw||bgmSrc!=0||!bmWant())return false;c=bmCur;return true;}   // what is playing now: for the metronome
+static void bgmLeave(){bmPos=bmAt();bmLeft=now;ambGain(0,.25f);}   // leaving for a game or an app: fade out and remember the place
+static void bgmSave(){platStoreSet("bgm",std::to_string(bgmSrc)+" "+std::to_string(bgmVol));}
+static void bgmSet(int src,float vol){if(src!=bgmSrc){bgmSrc=src;bmHist.clear();if(bmOpen)bmSw=true;else bmCur="";bmFail=0;if(src==1)bmFolder();}bgmVol=clamp01(vol);bgmSave();}   // from the synthesizer; saves by itself
+static void bgmDir(const string&d){bmDir=d;platStoreSet("bgmdir",d);bmL.clear();bgmSrc=1;bmHist.clear();if(bmOpen)bmSw=true;else bmCur="";bmFail=0;if(bgmVol<.05f)bgmVol=.5f;bmFolder();bgmSave();}
+static void bgmSer(Ser&q){if(q.w)bmPos=bmAt();q.s(bmCur);q.v(bmPos);q.v(bmHeard);q.v(mTab);q.v(mList);q.v(nextN);uint32_t n=q.cnt(trk.size(),4);if(!q.w)trk.resize(n);for(auto&s:trk)q.s(s);}   // the cassette queue travels together with the tune position: main looks for it when it brings the song back

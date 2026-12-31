@@ -1,0 +1,26 @@
+// Service stubs for the Mac: an imaginary console to look at the screens. --set users=1, --set pads=0, --set watch=1 (events one after another), --set wake=5 (woke up at second 5)
+#ifndef __SWITCH__
+#include "plat_sys.h"
+#include <cstring>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <unistd.h>
+using std::string;static int opt(const char*k,int d){string v;return platStoreGet(k,v)?atoi(v.c_str()):d;}
+static SInfo M;static bool init(){static bool d=false;if(d)return true;d=true;M.ok=true;M.sdFree=26ull<<30;M.sdAll=119ull<<30;M.nandFree=11ull<<30;M.nandAll=26ull<<30;auto net=[&](const char*n,int l,bool c,bool k,bool lock){SNet w;w.name=w.ssid=n;w.level=l;w.cur=c;w.known=k;w.lock=lock;w.auth=lock?5:1;w.enc=lock?3:0;w.id[0]=(uint8_t)strlen(n);return w;};M.saved={net("Sakuragaoka-5G",3,true,true,true),net("Mugi Villa",-1,false,true,true),net("Max Burger",1,false,true,false)};M.near_={net("Sakuragaoka-5G",3,false,true,true),net("10GIA",2,false,false,true),net("Max Burger",1,false,true,false),net("Hirasawa Home",0,false,false,true)};
+    M.mask="255.255.255.0";M.gate="10.0.0.1";M.dns="10.0.0.1";auto bt=[](const char*n,bool on,bool p){SBt b;b.name=n;b.on=on;b.paired=p;b.addr[0]=(uint8_t)strlen(n);return b;};M.bt={bt("ATH-M50 Mio",false,true),bt("Tainaka Buds",false,false)};M.temp=31;M.volt=3.98f;M.health=94;M.zone="Asia/Tokyo";
+    M.big={{2,45ull<<30,0,0},{1,0,6200ull<<20,0},{3,4100ull<<20,0,0},{5,900ull<<20,0,0},{4,0,0,0}};if(opt("pads",1)){SPad a;a.no=0;a.kind="Pro Controller";a.bat=3;SPad b;b.no=1;b.kind="Joy-Con pair";b.bat=1;b.bat2=2;M.pads={a,b};}SPad own;own.no=32;own.kind="console buttons";own.own=true;own.bat=3;M.pads.push_back(own);M.vib=.75f;M.paired=4;
+    static const char*U[]={"Yui","Mio","Ritsu","Mugi","Azusa"};for(int i=0;i<opt("users",3);i++){SUser u;u.id[0]=i+1;u.name=U[i%5];u.minutes=5200/(i+1)-1700*(i==2);u.cur=!i;M.users.push_back(u);}M.tasks={{3,1200ll<<20,4100ll<<20,0,false,0}};M.name="Coral";M.model="Switch Lite";M.serial="XJE00000000000";M.lang="ru";M.region=2;M.autoSys=false;M.langs={"ja","en-US","en-GB","fr","de","it","es","nl","pt","ru","ko","zh-Hans"};return true;}
+void sysGet(SGroup,SInfo&s){usleep(60000);init();s=M;}
+string sysDo(SOp o,int64_t v,const string&s,const string&,const uint8_t*id){init();printf("SYS %d %lld [%s]\n",(int)o,(long long)v,s.c_str());usleep(200000);switch(o){case O_STYLUS:M.stylus=v;break;case O_PCT:M.pct=v;break;case O_HAND:M.hand=v;break;case O_DOCK:M.dock=v;break;case O_MEDIA:M.media=v;break;case O_AC:M.ac=v;break;case O_MUTE:M.mute=v;break;case O_BTSEEK:M.seek=v;break;case O_BTON:case O_BTOFF:for(auto&b:M.bt)if(!memcmp(b.addr,id,6)){b.on=o==O_BTON;b.paired=true;}M.seek=false;break;case O_AUTOTIME:M.autoTime=v;break;case O_ZONE:M.zone=s;break;case O_VIB:M.vib=v/100.f;break;case O_PAIR:M.pairing=v;break;case O_NAME:M.name=s;break;case O_LANG:M.lang=s;break;case O_REGION:M.region=v;break;case O_AUTOSYS:M.autoSys=v;break;case O_AUTOGAMES:M.autoGames=v;break;case O_REPORT:M.report=v;break;case O_USERNAME:for(auto&u:M.users)if(!memcmp(u.id,id,16))u.name=s;break;case O_NETDROP:for(size_t i=0;i<M.saved.size();i++)if(!memcmp(M.saved[i].id,id,16)){M.saved.erase(M.saved.begin()+i);break;}break;default:break;}return"";}
+void sysZones(std::vector<string>&o){for(auto z:{"Africa/Cairo","America/New_York","Asia/Tokyo","Asia/Yekaterinburg","Asia/Novosibirsk","Australia/Sydney","Europe/Berlin","Europe/Kaliningrad","Europe/London","Europe/Madrid","Europe/Minsk","Europe/Moscow","Europe/Paris","Europe/Samara","Europe/Volgograd","Pacific/Auckland","UTC"})o.push_back(z);}
+bool sysAvatar(const uint64_t*u,std::vector<uint8_t>&o){if(u[0]!=1)return false;std::ifstream f(platRes("demo/i_mk.jpg"),std::ios::binary);o.assign(std::istreambuf_iterator<char>(f),{});return!o.empty();}
+bool sysWantsUser(uint64_t){return true;}
+void sysSaves(uint64_t,std::vector<SSave>&o){SSave a;a.name="Yui";a.size=34ull<<20;SSave b;b.name="Mio";b.size=16ull<<20;o={a,b};}
+void sysGame(uint64_t id,SGame&g){usleep(80000);g.ver="1.0.4";g.base=6200ull<<20;g.patch=410ull<<20;g.dlc=120ull<<20;g.dlcN=2;bool sd=id!=1;(sd?g.sd:g.nand)=g.base+g.patch+g.dlc;g.movSd=!sd;g.movNand=sd;}
+static SJob J;static double jt=0;bool sysJobStart(int k,uint64_t a){if(J.on)return false;J=SJob();J.kind=k;J.app=a;J.on=true;jt=platTime();return true;}
+void sysJob(SJob&o){if(J.on){double d=J.kind<3?6:1.2;J.k=(float)((platTime()-jt)/d);if(J.k>=1){J.on=false;J.done=true;J.text=J.kind==3?"Update available":J.kind==0?"Everything is intact":"Done";}}o=J;}void sysJobStop(){if(J.on){J.on=false;J.done=true;J.err="Stopped";}}
+void sysWatch(SWatch&w){static int n=0;n++;w=SWatch();w.ok=true;w.online=true;w.battery=78;w.shots=10;w.apps=5;w.sdFree=26ull<<30;w.nandFree=11ull<<30;w.ssid="Sakuragaoka-5G";if(opt("watch",0)){if(n>1){SPad p;p.no=0;p.kind="Pro Controller";p.bat=2;w.pads.push_back(p);}if(n>2)w.shots=11;if(n>3)w.bt={"ATH-M50 Mio"};if(n>4)w.sdFree=900ull<<20;if(n>5)w.tasks={{3,1,9,0,false,0}};}}
+void sysPlatExit(){}int sysSkin(bool w){return w;}double platWoke(){static int w=opt("wakeat",0);return w&&platTime()>w?w:0;}
+void platUser(uint64_t*id,bool set){init();static uint64_t c=1;if(set){c=id[0];for(auto&u:M.users)u.cur=u.id[0]==c;printf("USER %d\n",(int)c);}else{id[0]=c;id[1]=0;}}
+#endif

@@ -1,0 +1,63 @@
+// Shared by both boards: a sheet of texts, lines and pictures (built once, drawn every frame), game stats, club counters
+struct BI{uint8_t k,f;int8_t z;float x,y,w,h,s;Col c;string t;float t0,d;GLuint tex;float u[4];};   // k: 0 text, 1 line to w,h, 2 bar to the right, 3 column up, 4 picture (x,y center, s rotation)
+struct Deck{std::vector<BI> v;double at=-99;float end=0;};struct Slate{Deck a,b;double wipe=-99;string key;};
+static std::vector<BI>*bO=nullptr;static float bC=0;static int8_t bZ=0;   // where we write, pen time, layer
+static size_t uLen(const string&s){size_t n=0;for(char c:s)n+=(c&0xC0)!=0x80;return n;}
+static void bText(Font f,float x,float y,float s,Col c,const string&t_,int al=0){if(t_.empty())return;const string&t=trs(t_);if(al)x-=textW(f,s,t)*(al==1?.5f:1);BI b{};b.k=0;b.f=f;b.z=bZ+4;b.x=x;b.y=y;b.s=s;b.c=c;b.t=t;b.t0=bC;b.d=.03f+uLen(t)*.011f;bC+=b.d*.75f;bO->push_back(std::move(b));}
+static BI&bPut(int k,int z,float x,float y,float w,float h,float s,Col c,float d){BI b{};b.k=k;b.z=bZ+z;b.x=x;b.y=y;b.w=w;b.h=h;b.s=s;b.c=c;b.t0=bC;b.d=d;bC+=d*.35f;bO->push_back(std::move(b));return bO->back();}
+static void bLine(float x0,float y0,float x1,float y1,float w,Col c,int z=1){bPut(1,z,x0,y0,x1,y1,w,c,.02f+std::hypot(x1-x0,y1-y0)*.12f);}
+static void bWave(float x0,float x1,float y,float w,Col c){int n=std::max(2,(int)((x1-x0)/.11f));for(int i=0;i<n;i++){float a=i/(float)n,b=(i+1)/(float)n;bLine(mixf(x0,x1,a),y+.007f*std::sin(i*1.9f),mixf(x0,x1,b),y+.007f*std::sin((i+1)*1.9f),w,c);}}
+static void bArc(float cx,float cy,float r,float a0,float a1,float w,Col c,int n=20,float ry=0){if(ry<=0)ry=r;for(int i=0;i<n;i++){float a=mixf(a0,a1,i/(float)n),b=mixf(a0,a1,(i+1.06f)/(float)n);bLine(cx+std::cos(a)*r,cy+std::sin(a)*ry,cx+std::cos(b)*r,cy+std::sin(b)*ry,w,c);bC-=.004f;}}
+static void bBar(float x,float y,float w,float h,Col c,bool up=false,int z=0){bPut(up?3:2,z,x,y,w,h,0,c,.35f);}
+static void bImg(GLuint t,float cx,float cy,float w,float h,float rot=0,Col c=Col(),const float*u=nullptr,int z=2){if(!t)return;BI&b=bPut(4,z,cx,cy,w,h,rot,c,.3f);b.tex=t;static const float U[4]={0,0,1,1};memcpy(b.u,u?u:U,sizeof b.u);}
+static void bEnd(Deck&d,float cap){float e=0;for(auto&b:d.v)e=std::max(e,b.t0+b.d);if(e>cap){float k=cap/e;for(auto&b:d.v){b.t0*=k;b.d*=k;}e=cap;}d.end=e;std::stable_sort(d.v.begin(),d.v.end(),[](const BI&a,const BI&b){return a.z!=b.z?a.z<b.z:a.k==4&&b.k==4&&a.tex<b.tex;});}
+static string uCut(const string&s,size_t from,size_t to){size_t i=0,n=0,a=s.size(),b=s.size();for(;i<s.size();i++)if((s[i]&0xC0)!=0x80){if(n==from)a=i;if(n==to){b=i;break;}n++;}return a<b?s.substr(a,b-a):"";}
+static void bSeg(const M4&m,float x0,float y0,float x1,float y1,float w,Col c,bool ch){float dx=x1-x0,dy=y1-y0,l=std::hypot(dx,dy);if(l<1e-5f)return;dx/=l;dy/=l;const float*a=m.m;M4 q=m;for(int i=0;i<3;i++){q.m[i]=a[i]*dx+a[4+i]*dy;q.m[4+i]=-a[i]*dy+a[4+i]*dx;q.m[12+i]=a[12+i]+a[i]*x0+a[4+i]*y0;}quad3(q,0,-w/2,l,w/2,tWhite.id,c,ch?M_CHALK:M_IMG);}
+// t: how many seconds we have been writing; wx: everything to the left is already wiped; lt: room light
+static void deckDraw(const M4&m,const Deck&d,bool ch,float t,float wx,Col lt){for(auto&b:d.v){float k=t>=d.end?1:clamp01((t-b.t0)/b.d);if(k<=0)continue;Col c(b.c.r*lt.r,b.c.g*lt.g,b.c.b*lt.b,b.c.a);
+        if(b.k==0){if(k>=1&&b.x>=wx){text3(m,(Font)b.f,b.x,b.y,b.s,c,b.t,0,ch?M_CHALK:M_TEXT);continue;}size_t n=uLen(b.t),to=(size_t)(n*k+.5f),fr=0;float x=b.x;while(fr<n&&x<wx)x+=textW((Font)b.f,b.s,uCut(b.t,fr++,fr));if(fr<to)text3(m,(Font)b.f,x,b.y,b.s,c,uCut(b.t,fr,to),0,ch?M_CHALK:M_TEXT);if(ch&&k<1&&rnd(0,1)<.35f){V3 p=xf(m,{b.x+textW((Font)b.f,b.s,uCut(b.t,0,to)),b.y+b.s*.2f,.02f});add(p,{rnd(-.04f,.04f),-.03f,-.1f},.8f,.016f,Col(1,1,1,.2f),-.2f);}}
+        else if(b.k==1){if((b.x+b.w)*.5f>=wx)bSeg(m,b.x,b.y,mixf(b.x,b.w,k),mixf(b.y,b.h,k),b.s,c,ch);}
+        else if(b.k<4){float q=smooth(k),x0=std::max(b.x,wx),x1=b.x+(b.k==2?b.w*q:b.w);if(x1>x0)quad3(m,x0,b.y,x1,b.y+(b.k==3?b.h*q:b.h),tWhite.id,c,ch?M_CHALK:M_IMG);}
+        else{if(b.x<wx)continue;float q=k<1?back(k):1;if(b.s!=0){float C=std::cos(b.s),S=std::sin(b.s);M4 r=mul(m,basis({C,S,0},{-S,C,0},{0,0,1},{b.x,b.y,0}));quad3(r,-b.w/2*q,-b.h/2*q,b.w/2*q,b.h/2*q,b.tex,c,M_IMG,b.u[0],b.u[1],b.u[2],b.u[3]);}else quad3(m,b.x-b.w/2*q,b.y-b.h/2*q,b.x+b.w/2*q,b.y+b.h/2*q,b.tex,c,M_IMG,b.u[0],b.u[1],b.u[2],b.u[3]);}}}
+static const float B_WIPE=.42f;static void slateFlip(Slate&s,bool wipe){if(wipe){s.b=std::move(s.a);s.wipe=now;}else{s.b=Deck();s.wipe=-99;}s.a=Deck();s.key="";}
+// rebuild the sheet: the same content with new numbers appears at once, without writing
+template<class F>static void slateBuild(Slate&s,const string&key,float cap,F f){if(key==s.key)return;bool anew=s.key.empty();double at=anew?now+(now-s.wipe<B_WIPE?B_WIPE*.8f:.12f):s.a.at;s.key=key;s.a.v.clear();bO=&s.a.v;bC=0;bZ=0;f();bEnd(s.a,cap);s.a.at=at;}
+static void slateDraw(const M4&m,Slate&s,bool ch,float X,float Y,Col lt){float w=(float)(now-s.wipe);if(w<B_WIPE){float k=smooth(w/B_WIPE),x=mixf(-X,X+.1f,k);deckDraw(m,s.b,ch,1e9f,x,lt);deckDraw(m,s.a,ch,(float)(now-s.a.at),-9,lt);
+        float y=std::sin(k*PI*7)*Y*.62f,h=ch?.13f:.075f,q=ch?.075f:.045f;quad3(m,x-q-.012f,y-h-.02f,x+q+.012f,y+h,tBlob.id,Col(0,0,0,.35f));quad3(m,x-q,y-h,x+q,y+h,tWhite.id,ch?Col(.29f*lt.r,.33f*lt.g,.55f*lt.b):Col(.96f*lt.r,.76f*lt.g,.2f*lt.b));quad3(m,x-q*.55f,y-h,x+q*.55f,y+h,tWhite.id,ch?Col(.36f*lt.r,.41f*lt.g,.66f*lt.b):Col(1*lt.r,.86f*lt.g,.4f*lt.b));if(ch&&rnd(0,1)<.8f)add(xf(m,{x,y-h,.03f}),{rnd(-.1f,.1f),-.04f,-.15f},1.1f,.035f,Col(1,1,1,.13f),-.12f);}
+    else{if(!s.b.v.empty())s.b=Deck();if(ch&&w<1.8f){float a=.05f*(1-w/1.8f);for(int i=0;i<4;i++)quad3(m,-X*(1.1f-.1f*i),-Y+i*Y*.45f,X*(.8f+.1f*(i&1)),-Y+i*Y*.45f+.36f,tBlob.id,Col(1,1,1,a));}deckDraw(m,s.a,ch,(float)(now-s.a.at),-9,lt);}}
+static void bSnd(const char*n){voicePlay(platRes(string("white/")+n+".wav"),rnd(.94f,1.06f));}
+// ---- numbers and dates in words ----
+static const char*MG[]={"January##date","February##date","March##date","April##date","May##date","June##date","July##date","August##date","September##date","October##date","November##date","December##date"},*MN[]={"January","February","March","April","May","June","July","August","September","October","November","December"},*WDN[]={"Mon","Tue","Wed","Thu","Fri","Sat","Sun"};
+static string nW(int n,const char*a,const char*b,const char*c){if(langOne())return std::to_string(n)+" "+(n==1?a:b);int q=n%100,w=n%10;return std::to_string(n)+" "+(q>10&&q<20?c:w==1?a:w>1&&w<5?b:c);}
+static string durS(int64_t s){int m=(int)(s/60);if(m<1)return tr("less than a minute");if(m<60)return std::to_string(m)+tr(" min");if(m>=6000||m%60==0)return std::to_string(m/60)+tr(" h");return std::to_string(m/60)+tr(" h ")+std::to_string(m%60)+tr(" min");}
+static int dayOf(int y,int m,int d){y-=m<=2;int e=(y>=0?y:y-399)/400;unsigned p=(unsigned)(y-e*400),q=(153*(m+(m>2?-3:9))+2)/5+d-1,r=p*365+p/4-p/100+q;return e*146097+(int)r-719468;}
+static void ofDay(int z,int&y,int&m,int&d){z+=719468;int e=(z>=0?z:z-146096)/146097;unsigned o=(unsigned)(z-e*146097),p=(o-o/1460+o/36524-o/146096)/365,q=o-(365*p+p/4-p/100),n=(5*q+2)/153;d=(int)(q-(153*n+2)/5+1);m=(int)(n<10?n+3:n-9);y=(int)p+e*400+(m<=2);}
+static int wdOf(int z){return((z+3)%7+7)%7;}   // 0 is Monday
+static int dayT(time_t t){tm l{};localtime_r(&t,&l);return dayOf(l.tm_year+1900,l.tm_mon+1,l.tm_mday);}
+static string dayS(int z){int y,m,d;ofDay(z,y,m,d);return std::to_string(d)+" "+tr(MG[m-1]);}
+// ---- stats: computed in the background, the ready result is kept here ----
+struct BStat{bool ok=false;std::map<int,int> day;std::map<int,std::map<uint64_t,int>> dg;std::map<uint64_t,int64_t> last;std::map<uint64_t,int> tot;int hour[24]={},spans=0,longS=0,bestD=0,bestS=0,strk=0,strkMax=0,strkEnd=0;uint64_t longA=0;int64_t longT=0;std::map<string,int> live;int fed=0;};
+static BStat bs,bsN;static std::mutex bsM;static bool bsBusy=false,bsGot=false;static double bsT=-999;static int bsGen=0;
+static void statCalc(BStat&o){std::vector<PlaySpan> h;platHistory(h);for(auto&p:h){if(p.secs<=0||p.start<1000000000ull)continue;o.spans++;o.tot[p.app]+=p.secs;auto&L=o.last[p.app];L=std::max<int64_t>(L,(int64_t)p.start+p.secs);if(p.secs>o.longS){o.longS=p.secs;o.longA=p.app;o.longT=(int64_t)p.start;}
+        for(int64_t t=(int64_t)p.start,e=t+std::min(p.secs,172800);t<e;){time_t q=(time_t)t;tm l{};localtime_r(&q,&l);int n=(int)std::min<int64_t>(e-t,3600-(l.tm_min*60+std::min(l.tm_sec,59)));if(n<1)n=1;int z=dayOf(l.tm_year+1900,l.tm_mon+1,l.tm_mday);o.hour[l.tm_hour%24]+=n;o.day[z]+=n;o.dg[z][p.app]+=n;t+=n;}}
+    int run=0,prev=-9;for(auto&d:o.day){run=d.first==prev+1?run+1:1;prev=d.first;if(run>o.strkMax){o.strkMax=run;o.strkEnd=prev;}if(d.second>o.bestS){o.bestS=d.second;o.bestD=d.first;}}if(prev>=dayT(platNow())-1)o.strk=run;
+    for(const char*s:{"cagayake","fuwafuwa"})for(const char*e:{"_d0","_d1","_k"}){string k=string("live_")+s+e,v;if(platStoreGet(k.c_str(),v))o.live[k]=atoi(v.c_str());}{string v;if(platStoreGet("fed",v))o.fed=atoi(v.c_str());}o.ok=true;}
+static void statTick(bool want){if(bsBusy){std::lock_guard<std::mutex> l(bsM);if(bsGot){bs=std::move(bsN);bsN=BStat();bsGot=bsBusy=false;bsGen++;}return;}if(want&&now-bsT>90){bsT=now;bsBusy=true;bgRun([]{BStat s;statCalc(s);std::lock_guard<std::mutex> l(bsM);bsN=std::move(s);bsGot=true;});}}
+static int gIdx(uint64_t id){for(int i:games)if(apps[i].id==id)return i;return -1;}
+static string gName(uint64_t id){int i=gIdx(id);return i<0?tr("Deleted game"):apps[i].name;}
+static int64_t gLast(const App&a){int64_t l=a.last>1000000000ull?(int64_t)a.last:0;auto i=bs.last.find(a.id);return i==bs.last.end()?l:std::max(l,i->second);}
+static int gNamed(){int n=0;for(int i:games)n+=apps[i].loaded+(apps[i].tex!=0);return n+(int)games.size()*1000;}   // changes when names and covers have been loaded
+// how much space a game takes: one at a time and only while the page is open
+static std::map<uint64_t,uint64_t> bSz;static bool bSzB=false;static std::pair<uint64_t,uint64_t> bSzN;static bool bSzG=false;
+static void sizeTick(bool want){if(bSzB){std::lock_guard<std::mutex> l(bsM);if(!bSzG)return;bSz[bSzN.first]=bSzN.second;bSzB=bSzG=false;}if(!want)return;for(int i:games)if(!bSz.count(apps[i].id)){App a;a.id=apps[i].id;a.path=apps[i].path;a.hb=false;bSzB=true;bgRun([a]{AppInfo f;platAppInfo(a,f);std::lock_guard<std::mutex> l(bsM);bSzN={a.id,f.sd+f.nand};bSzG=true;});return;}}
+// ---- club counters, notes and charge live in one file ----
+struct WNote{string t;bool done=false,rung=false;int64_t at=0;int col=0;};static std::vector<WNote> wn;static std::map<string,int> wc;static std::vector<std::pair<int64_t,int>> wbat;static int wnGen=0;static bool wLoaded=false,wDirty=false;static double wSaveT=0;static float wRoom=0;
+static string wBlob(){string o;char b[96];for(auto&n:wn){snprintf(b,96,"N\t%d\t%lld\t%d\t%d\t",n.done,(long long)n.at,n.rung,n.col);o+=b+n.t+"\n";}for(auto&c:wc)o+="C\t"+c.first+"\t"+std::to_string(c.second)+"\n";for(auto&c:wbat){snprintf(b,96,"B\t%lld\t%d\n",(long long)c.first,c.second);o+=b;}return o;}
+static void wParse(const string&s){wn.clear();wc.clear();wbat.clear();for(size_t i=0;i<s.size();){size_t e=s.find('\n',i);if(e==string::npos)e=s.size();string l=s.substr(i,e-i);i=e+1;long long a=0;int x=0,y=0,z=0,n=0;if(l.size()<4)continue;
+        if(l[0]=='N'&&sscanf(l.c_str(),"N\t%d\t%lld\t%d\t%d%n",&x,&a,&y,&z,&n)==4&&n<(int)l.size()&&wn.size()<40){WNote q;q.done=x;q.at=a;q.rung=y;q.col=z&3;q.t=l.substr(n+1);if(!q.t.empty())wn.push_back(q);}
+        else if(l[0]=='C'){size_t t=l.find('\t',2);if(t!=string::npos)wc[l.substr(2,t-2)]=atoi(l.c_str()+t+1);}else if(l[0]=='B'&&sscanf(l.c_str(),"B\t%lld\t%d",&a,&x)==2)wbat.push_back({a,x});}wLoaded=true;wnGen++;}
+static bool fRead(const char*n,string&o){FILE*f=fopen(platData(n).c_str(),"rb");if(!f)return false;char b[4096];size_t k;while((k=fread(b,1,sizeof b,f))>0&&o.size()<1000000)o.append(b,k);fclose(f);return true;}
+static void fWrite(const char*n,string v){string N=n;bgRun([N,v]{string p=platData(N.c_str()),t=p+".new";FILE*f=fopen(t.c_str(),"wb");if(!f)return;bool ok=fwrite(v.data(),1,v.size(),f)==v.size();ok&=fclose(f)==0;if(ok){remove(p.c_str());rename(t.c_str(),p.c_str());}});}
+static void wSave(){if(!wLoaded)return;wc["room"]+=(int)wRoom;wRoom-=(int)wRoom;wDirty=false;wSaveT=now;fWrite("boards.txt",wBlob());}
+static int wCount(const char*p){int n=0;size_t l=strlen(p);for(auto i=wc.lower_bound(p);i!=wc.end()&&!i->first.compare(0,l,p);++i)n++;return n;}   // how many distinct ones: keys like "ep:12"
+static int wGet(const char*k){auto i=wc.find(k);return i==wc.end()?0:i->second;}
