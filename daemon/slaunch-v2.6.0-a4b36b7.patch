@@ -32,10 +32,10 @@ index beee034..a086271 100644
      constexpr size_t MenuSlotCount = sizeof(MenuSlots) / sizeof(MenuSlots[0]);
  
 diff --git a/projects/sSystem/source/main.cpp b/projects/sSystem/source/main.cpp
-index 828ba25..56585e2 100644
+index 828ba25..239f812 100644
 --- a/projects/sSystem/source/main.cpp
 +++ b/projects/sSystem/source/main.cpp
-@@ -70,10 +70,47 @@ static int  g_MenuFastExits  = 0;
+@@ -70,12 +70,54 @@ static int  g_MenuFastExits  = 0;
  // a game exited following an auto-sleep: am took the applet, sMenu never ran,
  // and the daemon waited on it forever). Normal first frame is under 1 s, the
  // slowest cold boot seen about 3 s.
@@ -83,8 +83,15 @@ index 828ba25..56585e2 100644
 +}
  static void SleepWithMenu();
  
++// keion-room: the wake-up screen over a game, see TakeGameScreenForSleep.
++static bool g_LockPending = false;   // asleep, the wake-up screen is owed
++static bool g_Lock        = false;   // the menu is (re)started locked until it asks for something
++static int  g_LockTurns   = 0;       // turns of the main loop, which stand still during sleep
++
  // Writes (or appends to) a file on the SD card through the raw fs API, not
-@@ -99,6 +136,99 @@ static bool SdRawWrite(const char *path, const void *data, size_t len, bool appe
+ // stdio. The fallback for when fopen fails: on some consoles every stdio write
+ // from this process has failed silently while fs sessions opened directly (as
+@@ -99,6 +141,99 @@ static bool SdRawWrite(const char *path, const void *data, size_t len, bool appe
      return ok;
  }
  
@@ -184,7 +191,7 @@ index 828ba25..56585e2 100644
  // Bring-up diagnostics: the daemon has full SD access via its NPDM.
  void DaemonLog(const char *fmt, ...) {
      char line[512];
-@@ -107,6 +237,8 @@ void DaemonLog(const char *fmt, ...) {
+@@ -107,6 +242,8 @@ void DaemonLog(const char *fmt, ...) {
      va_end(ap);
      if (n < 0) return;
      n = n < (int)sizeof(line) - 1 ? n : (int)sizeof(line) - 2;
@@ -193,7 +200,7 @@ index 828ba25..56585e2 100644
      line[n++] = '\n';
  
      mkdir("sdmc:/slaunch", 0777);
-@@ -361,6 +493,7 @@ static void EnsureSdMounted() {
+@@ -361,6 +498,7 @@ static void EnsureSdMounted() {
      if (fs && R_SUCCEEDED(fsFsGetTotalSpace(fs, "/", &total))) return;
      fsdevUnmountDevice("sdmc");
      const Result rc = fsdevMountSdmc();
@@ -201,7 +208,15 @@ index 828ba25..56585e2 100644
      DaemonLog("sd: mount was dead, remounted rc=0x%x", rc);
  }
  
-@@ -494,8 +627,17 @@ static void RunPendingAction() {
+@@ -467,6 +605,7 @@ static bool ShouldAskUser(u64 app_id) {
+ static void RunPendingAction() {
+     const Pending p = g_Pending;
+     g_Pending = Pending::None;
++    g_Lock    = false;
+     EnsureSdMounted();
+ 
+     switch (p) {
+@@ -494,8 +633,17 @@ static void RunPendingAction() {
              break;
          }
          case Pending::ResumeApp:
@@ -221,7 +236,7 @@ index 828ba25..56585e2 100644
              break;
          case Pending::OpenAlbum: {
              // Photo viewer: version 0x10000, 1-byte "show all album files for
-@@ -558,10 +700,20 @@ static void RunPendingAction() {
+@@ -558,10 +706,20 @@ static void RunPendingAction() {
              // "Change grip/order" -- libnx's system helper builds the correct
              // private+public args and runs the applet itself.
              {
@@ -244,7 +259,7 @@ index 828ba25..56585e2 100644
              }
              LaunchMenu();
              break;
-@@ -716,8 +868,14 @@ static void DrainSMIQueue() {
+@@ -716,8 +874,14 @@ static void DrainSMIQueue() {
          appletStorageClose(&st);
  
          if (hdr.magic == Magic) {
@@ -261,7 +276,7 @@ index 828ba25..56585e2 100644
              DispatchCommand(static_cast<SystemMessage>(hdr.val), &payload);
          }
      }
-@@ -749,10 +907,11 @@ static void HandleSdCardRemoved() {
+@@ -749,10 +913,11 @@ static void HandleSdCardRemoved() {
  // waits for the confirmation; this does the same.
  static bool g_HomePending     = false;
  static u64  g_HomePendingTick = 0;
@@ -274,7 +289,7 @@ index 828ba25..56585e2 100644
  // Fallback when the confirmation never comes, so HOME cannot be lost for good.
  static constexpr u64 kHomeConfirmTimeoutMs = 1500;
  
-@@ -763,7 +922,7 @@ static void FinishHome(const char *why) {
+@@ -763,7 +928,7 @@ static void FinishHome(const char *why) {
      DaemonLog("home: foreground %s after %llums", why,
                (unsigned long long)((armGetSystemTick() - g_HomePendingTick) * 1000 / hz));
      svcSleepThread(kHomeSettleNs);
@@ -283,7 +298,15 @@ index 828ba25..56585e2 100644
          LaunchMenu();
  }
  
-@@ -811,11 +970,14 @@ static void HandleHomeButton() {
+@@ -801,6 +966,7 @@ static void CaptureHomeFrame() {
+               (unsigned long long)((armGetSystemTick() - t0) * 1000 / armGetSystemTickFreq()));
+ }
+ 
++static void HandleWake();
+ static void HandleHomeButton() {
+     if (g_HomePending) {
+         DaemonLog("home: ignored (handover already under way)");
+@@ -811,11 +977,14 @@ static void HandleHomeButton() {
          // races the foreground handshake and faults am (crash). The user can
          // press HOME again a moment later.
          if (!app::CanSuspend()) {
@@ -299,7 +322,7 @@ index 828ba25..56585e2 100644
          CaptureHomeFrame();
          if (const Result rc = app::FocusSystem(); R_FAILED(rc)) {
              app::g_AppHasFocus = true;      // the game kept the screen
-@@ -824,19 +986,27 @@ static void HandleHomeButton() {
+@@ -824,29 +993,84 @@ static void HandleHomeButton() {
          }
          g_HomePending     = true;
          g_HomePendingTick = armGetSystemTick();
@@ -319,6 +342,7 @@ index 828ba25..56585e2 100644
 +            if (!g_HomeAskedTick) g_HomeAskedTick = armGetSystemTick();
 +        }
 +    } else if (!la::IsMenuAlive() && !la::g_MenuRunning && !app::g_AppHasFocus) {
++        if (g_LockPending) { HandleWake(); return; }
 +        DaemonLog("home: no menu on screen -> launching it");
 +        LaunchMenu();
      }
@@ -327,6 +351,11 @@ index 828ba25..56585e2 100644
  // Called every loop: a HOME handover that am never confirmed still ends in the
  // menu, as it did before the handshake existed.
  static void CheckPendingHome() {
++    // The end of the sleep was never announced: about 20 s awake are enough.
++    if (g_LockPending && ++g_LockTurns > 1200) {
++        DaemonLog("lock: no wake event, going ahead");
++        HandleWake();
++    }
 +    if (g_HomeWanted) {
 +        if (!app::g_AppRunning || !app::g_AppHasFocus) g_HomeWanted = false;
 +        else if (app::CanSuspend()) HandleHomeButton();
@@ -334,7 +363,72 @@ index 828ba25..56585e2 100644
      if (g_HomePending && (armGetSystemTick() - g_HomePendingTick) * 1000 / armGetSystemTickFreq()
                               >= kHomeConfirmTimeoutMs)
          FinishHome("not confirmed, going ahead");
-@@ -861,9 +1031,14 @@ static void SleepWithMenu() {
+ }
+ 
++// keion-room: sleep inside a game. As the stock HOME Menu does, the screen is
++// taken from the game before the console falls asleep, and after waking up the
++// room opens with its wake-up screen over the suspended game (Status._pad[0]).
++// Unlocking it resumes the game.
++
++static bool WakeScreenOn() {         // the menu's own switch, on by default
++    FILE *f = fopen("sdmc:/switch/keion-room/wake.txt", "r");
++    if (!f) return true;
++    const int c = fgetc(f);
++    fclose(f);
++    return c != '0';
++}
++
++static bool TakeGameScreenForSleep() {
++    if (!app::g_AppRunning || !app::g_AppHasFocus || la::g_MenuRunning || g_HomePending ||
++        g_LockPending || !app::CanSuspend() || !WakeScreenOn())
++        return false;
++    g_HomeWanted = false;
++    if (const Result rc = app::FocusSystem(); R_FAILED(rc)) {
++        app::g_AppHasFocus = true;
++        DaemonLog("lock: the game kept the screen rc=0x%x", rc);
++        return false;
++    }
++    // Other messages of this moment (HOME, a second press of the power button)
++    // have nothing left to do; only the card matters.
++    bool got = false;
++    int  ms  = 0;
++    for (; !got && ms < 1500; ms += 4) {
++        u32 msg = 0;
++        while (!got && R_SUCCEEDED(appletGetMessage(&msg))) {
++            if (msg == Msg_ChangeIntoForeground) got = true;
++            else if (msg == Msg_SdCardRemoved)   HandleSdCardRemoved();
++        }
++        if (!got) svcSleepThread(4'000'000ULL);
++    }
++    DaemonLog("lock: screen taken from the game before sleep (%s, ~%d ms)", got ? "confirmed" : "not confirmed", ms);
++    svcSleepThread(kHomeSettleNs);
++    return true;
++}
++
+ // Sleep with the menu told first, so it stops presenting before vi and
+ // nvservices power down (a menu drawing through the transition took vi down
+ // on wake, issue #13). A few frames is enough for it to see the message; an
+ // older menu ignores it and just sleeps as before.
+ static void SleepWithMenu() {
++    const bool lock = TakeGameScreenForSleep();
+     if (la::IsMenuAlive()) {
+         PushMenuEvent(MenuMessage::SleepRequested);
+         svcSleepThread(70'000'000ULL);
+@@ -854,16 +1078,37 @@ static void SleepWithMenu() {
+     if (const Result rc = pwr::Sleep(); R_FAILED(rc)) {
+         DaemonLog("power: sleep request refused rc=0x%x", rc);
+         if (la::IsMenuAlive()) PushMenuEvent(MenuMessage::SleepFinished);
++        if (lock && app::g_AppRunning && R_FAILED(app::Resume())) {   // no sleep: the game goes on
++            app::FocusSystem();
++            LaunchMenu();
++        }
++        return;
+     }
++    g_LockPending = lock;
++    g_LockTurns   = 0;
+ }
+ 
+ // Back from sleep. A game that had the screen keeps its accessor across sleep
  // but has to be given the foreground again, as qlaunch does; otherwise the
  // next HOME finds it in a state am does not expect (issue #9). Anything else
  // means the screen is ours again.
@@ -346,10 +440,19 @@ index 828ba25..56585e2 100644
 +    g_HomeAskedTick = 0;
 +    g_LeavingTick   = 0;
 +    if (!g_MenuTalked) g_MenuLaunchTick = armGetSystemTick();   // sleep is not silence
++    if (g_LockPending) {
++        g_LockPending = false;
++        appletRequestToGetForeground();
++        if (!la::g_MenuRunning) {
++            g_Lock = app::g_AppRunning;
++            LaunchMenu();
++            return;
++        }
++    }
      if (app::g_AppRunning && app::g_AppHasFocus && !la::IsMenuAlive()) {
          if (const Result rc = app::Resume(); R_FAILED(rc)) {
              DaemonLog("power: wake resume failed rc=0x%x", rc);
-@@ -988,6 +1163,16 @@ static bool AdvanceMenuSlot(const char *why) {
+@@ -988,6 +1233,16 @@ static bool AdvanceMenuSlot(const char *why) {
  // slot to) -- that applet opens and closes immediately. Two in a row and we try
  // the next slot instead of relaunching the same nothing forever.
  static void NoteMenuExited() {
@@ -366,7 +469,15 @@ index 828ba25..56585e2 100644
      if (g_MenuTalked) { g_MenuFastExits = 0; return; }
  
      const u64 alive_ms = (armGetSystemTick() - g_MenuLaunchTick) * 1000
-@@ -1028,9 +1213,9 @@ static void LaunchMenu() {
+@@ -1012,6 +1267,7 @@ static void LaunchMenu() {
+     status.selected_user     = g_SelectedUser;
+     status.suspended_app_id  = app::g_AppId;
+     status.has_suspended_app = app::g_AppRunning;
++    status._pad[0]           = g_Lock && app::g_AppRunning;
+ 
+     const ecs::MenuSlot &slot = CurrentMenuSlot();
+ 
+@@ -1028,9 +1284,9 @@ static void LaunchMenu() {
      // that crashed or hung on its way out) is still being torn down: give it
      // a moment before treating the slot as unusable.
      Result la_rc = 0;
@@ -378,7 +489,7 @@ index 828ba25..56585e2 100644
          la_rc = la::LaunchMenu(slot.applet_id, &status, sizeof(status));
          DaemonLog("LaunchMenu(slot=%s applet=0x%x) rc=0x%x%s",
                    slot.name, (int)slot.applet_id, la_rc,
-@@ -1040,6 +1225,7 @@ static void LaunchMenu() {
+@@ -1040,6 +1296,7 @@ static void LaunchMenu() {
      }
  
      g_MenuTalked     = false;
@@ -386,7 +497,7 @@ index 828ba25..56585e2 100644
      g_MenuLaunchTick = armGetSystemTick();
  
      if (R_FAILED(la_rc)) {
-@@ -1050,6 +1236,7 @@ static void LaunchMenu() {
+@@ -1050,6 +1307,7 @@ static void LaunchMenu() {
              LaunchMenu();
              return;
          }
@@ -394,7 +505,7 @@ index 828ba25..56585e2 100644
          fatalThrow(MAKERESULT(Module_Libnx, LibnxError_NotFound));
      }
  }
-@@ -1171,6 +1358,7 @@ namespace ams {
+@@ -1171,6 +1429,7 @@ namespace ams {
                      rename(cur, prev);
                  }
              }
@@ -402,7 +513,7 @@ index 828ba25..56585e2 100644
              const u32 ver = hosversionGet();
              DaemonLog("daemon: firmware %u.%u.%u", HOSVER_MAJOR(ver),
                        HOSVER_MINOR(ver), HOSVER_MICRO(ver));
-@@ -1204,6 +1392,7 @@ namespace ams {
+@@ -1204,6 +1463,7 @@ namespace ams {
      void Main() {
          DaemonLog("daemon: Main enter (stratosphere sysmodule, qlaunch)");
  
@@ -410,7 +521,7 @@ index 828ba25..56585e2 100644
          LoadMenuSlotOverride();
  
          // Required system-applet startup: apply the idle/power policy. Without
-@@ -1216,6 +1405,11 @@ namespace ams {
+@@ -1216,6 +1476,11 @@ namespace ams {
              DaemonLog("user: starting as the saved account (Start as user)");
          else
              accountGetPreselectedUser(&g_SelectedUser);
@@ -422,7 +533,7 @@ index 828ba25..56585e2 100644
          if (!accountUidIsValid(&g_SelectedUser)) {
              AccountUid picked;
              if (PickUser(picked)) g_SelectedUser = picked;
-@@ -1240,6 +1434,7 @@ namespace ams {
+@@ -1240,6 +1505,7 @@ namespace ams {
              // HOME / power-button / sleep messages from Horizon.
              PumpAppletMessages();
              CheckPendingHome();
@@ -430,7 +541,7 @@ index 828ba25..56585e2 100644
  
              // External recovery request from an overlay or other SD-side tool.
              // Once per second is responsive enough without stat() on every frame.
-@@ -1251,6 +1446,7 @@ namespace ams {
+@@ -1251,6 +1517,7 @@ namespace ams {
              // game the game is intentionally backgrounded, and its suspend
              // state-change must not be misread as an exit (which would close it).
              if (!la::IsMenuAlive() && app::g_AppRunning && app::Update()) {
@@ -438,7 +549,7 @@ index 828ba25..56585e2 100644
                  DaemonLog("app: exited naturally (hb_override=0x%016lx)", g_HbOverrideDonor);
                  CleanupHbOverride();  // homebrew-as-app exited -> restore the donor
                  // A homebrew running in a donor slot can hand over as well.
-@@ -1287,6 +1483,33 @@ namespace ams {
+@@ -1287,6 +1554,33 @@ namespace ams {
                  ::LaunchMenu();
              }
  
@@ -472,7 +583,7 @@ index 828ba25..56585e2 100644
              // The menu applet closed -> carry out whatever it asked for.
              if (la::g_MenuRunning && !la::IsMenuAlive()) {
                  // It may have queued its last command after the drain above
-@@ -1294,11 +1517,16 @@ namespace ams {
+@@ -1294,11 +1588,16 @@ namespace ams {
                  // and bring the menu straight back instead of the game.
                  DrainSMIQueue();
                  la::StopMenu();

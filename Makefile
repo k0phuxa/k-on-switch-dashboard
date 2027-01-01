@@ -9,7 +9,7 @@ LDFLAGS:=-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -L$(DEVKITPRO)/libnx/
 LIBS:=$(PULSAR) -lavformat -lavcodec -lswscale -lswresample -lavutil -ldav1d -lbz2 -lz -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lnx -lm
 APP_TITLE:=After School Room
 APP_AUTHOR:=keion-room
-APP_VERSION:=1.1
+APP_VERSION:=1.2
 all: $(TARGET).nro shell
 $(TARGET).nro: build/$(TARGET).elf build/$(TARGET).nacp icon.jpg $(shell find romfs -type f)
 	elf2nro build/$(TARGET).elf $@ --icon=icon.jpg --nacp=build/$(TARGET).nacp --romfsdir=romfs

@@ -60,6 +60,7 @@ CONTROLS
   Y                  add to favorites
   HOME               from a game to the room, in the room to the table
   Synthesizer        all settings, including the menu language (room)
+  After sleep        press the same button three times
   Door               sleep, restart, power off, the stock menu
 
 
