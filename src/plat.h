@@ -28,7 +28,7 @@ struct AppInfo{uint64_t sd=0,nand=0,base=0,patch=0,dlc=0;std::string ver,author;
 void platApps(std::vector<App>&);void platLoadApp(App&);  // the list at once, icon and name one by one
 void platSys(Sys&);void platBright(float);void platVol(float);bool platToggle(Tog,bool);
 struct Shot{bool movie=false;uint64_t app=0,size=0;int y=0,mo=0,d=0,h=0,mi=0,st=0;std::string path;};   // st: 0 console, 1 card; path: own video
-void platShots(std::vector<Shot>&);bool platShot(int i,bool full,std::vector<uint8_t>&rgba,int&w,int&h);bool platShotDelete(int i);bool platShotCopy(int i);
+void platShots(std::vector<Shot>&);void platShotsWarm();bool platShot(int i,bool full,std::vector<uint8_t>&rgba,int&w,int&h);bool platShotDelete(int i);bool platShotCopy(int i);
 void*platMovieOpen(int i,int64_t&size);int platMovieRead(void*,int64_t off,uint8_t*,int n);void platMovieClose(void*);
 void platFiles(const char*dir,const char*exts,int depth,std::vector<std::string>&out);void platAudio(bool);int platAudioDelay();void platLog(const char*,...);
 // background music (sys-tune): plays during games too

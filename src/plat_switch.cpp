@@ -80,8 +80,10 @@ static void traceOpen(){std::set_terminate([]{die("terminate");});std::set_new_h
 static void traceClose(){if(!tOk)return;if(wOn){wStop=true;condvarWakeOne(&tC);threadWaitForExit(&wT);threadClose(&wT);wOn=false;}traceRaw("exit: platform closed");tOk=false;fsFileClose(&tF);fsFsClose(&tFs);}
 struct Busy{Busy(const char*s){busy++;step=s;}~Busy(){step="frame";busy--;}};   // the watchdog ignores long system calls
 #define STEP(s) (step=(s))
+/* the room peaks at 176..195 MB. Everything above this limit stays free: Switch Frame Tap borrows 42 MB from the same pool and keeps 48 MB more for system windows, or the menu is not streamed */
+static constexpr u64 HEAP_MAX=0x12000000;
 /* all applet memory went into the room's heap: nothing was left for system windows above it (hbloader keeps a reserve for the same reason). The retry is needed if the previous applet has not returned its memory yet */
-extern "C"{extern char*fake_heap_start,*fake_heap_end;void __libnx_initheap(void){void*a=nullptr;size_t z=0;Result r=1;for(int i=0;i<30&&R_FAILED(r);i++){if(i)svcSleepThread(100000000ull);u64 t=0,u=0;svcGetInfo(&t,InfoType_TotalMemorySize,CUR_PROCESS_HANDLE,0);svcGetInfo(&u,InfoType_UsedMemorySize,CUR_PROCESS_HANDLE,0);if(t<=u+0x200000)continue;u64 f=t-u;if(f<0x14000000&&i<20)continue;z=(f-(f>0x16000000?0x3000000:0x200000))&~0x1FFFFFull;r=svcSetHeapSize(&a,z);}
+extern "C"{extern char*fake_heap_start,*fake_heap_end;void __libnx_initheap(void){void*a=nullptr;size_t z=0;Result r=1;for(int i=0;i<30&&R_FAILED(r);i++){if(i)svcSleepThread(100000000ull);u64 t=0,u=0;svcGetInfo(&t,InfoType_TotalMemorySize,CUR_PROCESS_HANDLE,0);svcGetInfo(&u,InfoType_UsedMemorySize,CUR_PROCESS_HANDLE,0);if(t<=u+0x200000)continue;u64 f=t-u;if(f<0x14000000&&i<20)continue;z=std::min<u64>(f-(f>0x16000000?0x3000000:0x200000),HEAP_MAX)&~0x1FFFFFull;r=svcSetHeapSize(&a,z);}
     if(R_FAILED(r))diagAbortWithResult(MAKERESULT(Module_Libnx,LibnxError_HeapAllocFailed));fake_heap_start=(char*)a;fake_heap_end=(char*)a+z;}}
 #else
 static void trace(bool,const char*,...){}struct Busy{Busy(const char*){}};
@@ -151,8 +153,17 @@ bool platInit(){
     shellStatus();if(shell_.on&&uidOk){smi(1,&uid,sizeof uid);uidSent=true;}
 #endif
     upOn=R_SUCCEEDED(threadCreate(&upT,upMain,NULL,NULL,0x40000,0x2D,1));if(upOn&&R_FAILED(threadStart(&upT))){threadClose(&upT);upOn=false;}if(!upOn){shown=true;upMain(nullptr);}LOG("load card %.0f ms",(platTime()-platBorn())*1000);return true;}
+static EGLConfig winCf;
+#ifdef KEION_SHELL
+/* Switch Frame Tap starts after the menu, so it has not seen this window being made and cannot read its frames. When a viewer connects it leaves a request file: open the window once more, now through the module. Textures and the context stay. If that fails, the daemon opens the menu again */
+extern "C" void __attribute__((weak)) __nx_win_exit(void);
+static void winAgain(){static const char*const ASK="sdmc:/config/switch-frame-tap/need_capture_remount";static bool done=false;static int n=0;if(done||!glOk||++n%30)return;struct stat q;if(stat(ASK,&q))return;done=true;if(!__nx_win_exit||!__nx_win_init)return;
+    Busy b("window again");double t=platTime();glFinish();eglMakeCurrent(D,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);eglDestroySurface(D,S);S=EGL_NO_SURFACE;__nx_win_exit();__nx_win_init();
+    NWindow*w=nwindowGetDefault();if(nwindowIsValid(w)){nwindowSetDimensions(w,1280,720);S=eglCreateWindowSurface(D,winCf,w,0);}
+    if(S&&eglMakeCurrent(D,S,S,C)){eglSwapInterval(D,1);LOG("window opened again for the stream, %.0f ms",(platTime()-t)*1000);}else{LOG("window again failed %x",eglGetError());quitReq=true;}}
+#endif
 bool platVideo(){auto VT=[](const char*n){LOG("load %s %.0f ms",n,(platTime()-platBorn())*1000);};
-    D=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(!D){LOG("egl: no display");return false;}LOG("egl: init");if(!eglInitialize(D,0,0)){LOG("egl: init failed %x",eglGetError());return false;}VT("egl");eglBindAPI(EGL_OPENGL_ES_API);EGLConfig cf;EGLint n=0;
+    D=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(!D){LOG("egl: no display");return false;}LOG("egl: init");if(!eglInitialize(D,0,0)){LOG("egl: init failed %x",eglGetError());return false;}VT("egl");eglBindAPI(EGL_OPENGL_ES_API);EGLConfig&cf=winCf;EGLint n=0;
     for(int ms:{4,0}){EGLint at[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_DEPTH_SIZE,24,EGL_SAMPLE_BUFFERS,ms?1:0,EGL_SAMPLES,ms,EGL_NONE};eglChooseConfig(D,at,&cf,1,&n);if(n)break;}
     if(!n){LOG("egl config failed");return false;}NWindow*w=nwindowGetDefault();nwindowSetDimensions(w,1280,720);S=eglCreateWindowSurface(D,cf,w,0);EGLint ca[]={EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE};C=eglCreateContext(D,cf,EGL_NO_CONTEXT,ca);if(!S||!C||!eglMakeCurrent(D,S,S,C)){LOG("egl failed %x",eglGetError());return false;}glOk=true;VT("context");eglSwapInterval(D,1);LOG("gl: %s",glGetString(GL_RENDERER));
     return true;}
@@ -208,6 +219,7 @@ void platSwap(){STEP("swap");static int bad=0;if(eglSwapBuffers(D,S))bad=0;else{
     {static int k=0;if(k<2&&++k==(shell_.on&&!shell_.cold?2:1))shown=true;}
 #ifdef KEION_SHELL
     if(dispHeld){dispHeld=false;appletSetHandlesRequestToDisplay(false);}
+    winAgain();
     {static int n=0;if(shell_.on&&n<2&&++n==2)smi(23);}   /* the first frame is ready, the daemon's watchdog can relax */
 #endif
 }   /* frames are counted by prof.cpp */
@@ -241,11 +253,19 @@ static void brightRestore(){std::string s;float v=-1,b=-1,c=-1;if(!shell_.cold||
 void platBright(float v){LOG("bright -> %.2f",v);if(okLbl){float c=-1,ov=-1,ob=-1;std::string s;lblGetCurrentBrightnessSetting(&c);if(!platStoreGet("bright",s)||sscanf(s.c_str(),"%f %f",&ov,&ob)!=2||std::fabs(ov-c)>.004f)ob=c;char t[40];snprintf(t,40,"%.4f %.4f",v,ob);platStoreSet("bright",t);lblSetCurrentBrightnessSetting(v);lblApplyCurrentBrightnessSettingToBacklight();}}void platVol(float v){if(okAud)audctlSetSystemOutputMasterVolume(v);}
 bool platToggle(Tog t,bool v){Result r=1;switch(t){case T_AUTOB:if(okLbl)r=v?lblEnableAutoBrightnessControl():lblDisableAutoBrightnessControl();break;case T_WIFI:if(okNifm)r=nifmSetWirelessCommunicationEnabled(v);break;case T_BT:if(okBtm)r=v?btmsysEnableRadio():btmsysDisableRadio();break;case T_NFC:if(okSet)r=setsysSetNfcEnableFlag(v);break;case T_DARK:if(okSet)r=setsysSetColorSetId(v?ColorSetId_Dark:ColorSetId_Light);break;case T_AUTOSLEEP:if(okSet){SetSysSleepSettings z;r=setsysGetSleepSettings(&z);static s32 old=SetSysHandheldSleepPlan_10Min;if(R_SUCCEEDED(r)){if(!v)old=z.handheld_sleep_plan;z.handheld_sleep_plan=v?old:SetSysHandheldSleepPlan_Never;r=setsysSetSleepSettings(&z);}}break;}LOG("toggle %d=%d: %x",t,v,r);return R_SUCCEEDED(r);}
 static std::vector<CapsAlbumEntry> al;static std::mutex alM;
-void platShots(std::vector<Shot>&o){o.clear();std::lock_guard<std::mutex> alL(alM);al.clear();if(!okCaps)return;for(int st:{1,0}){u64 n=0,g=0;CapsAlbumStorage S_=(CapsAlbumStorage)st;Result r=capsaGetAlbumFileCount(S_,&n);if(R_FAILED(r)||!n){LOG("album %d: %x, %lu",st,r,n);continue;}std::vector<CapsAlbumEntry> v(n);r=capsaGetAlbumFileList(S_,&g,v.data(),n);LOG("album %d: %x, %lu",st,r,g);if(R_FAILED(r))continue;v.resize(g);al.insert(al.end(),v.begin(),v.end());}
-    auto key=[](const CapsAlbumEntry&e){auto&d=e.file_id.datetime;return((((((u64)d.year*13+d.month)*32+d.day)*24+d.hour)*60+d.minute)*60+d.second)*128+d.id;};std::stable_sort(al.begin(),al.end(),[&](const CapsAlbumEntry&a,const CapsAlbumEntry&b){return key(a)>key(b);});
+/* Every listing or full count walks the whole album on the card (0.2 s for 470 files), and meanwhile a stream to the TV has a gap. So the list is kept while the system's own counters, which take no card work, stand still; they are ready only after a full count (sysWatch makes it) */
+static std::vector<u64> alNow(){std::vector<u64> v;for(int st:{1,0})for(int t=0;t<2;t++){CapsAlbumCache c={};if(R_FAILED(capsaGetAlbumCacheEx((CapsAlbumStorage)st,(CapsAlbumFileContents)t,&c)))return{};v.push_back(c.count);v.push_back(c.unk_x8);}return v;}
+static std::vector<u64> alWas;
+static void alList(){std::vector<u64> now=alNow();if(!now.empty()&&now==alWas){LOG("album: %zu, nothing new",al.size());return;}al.clear();alWas.clear();bool good=true;double t=platTime();
+    for(int st:{1,0}){CapsAlbumStorage S_=(CapsAlbumStorage)st;u64 n=0,g=0;Result r=0;if(!now.empty()){int k=st==1?0:4;n=now[k]+now[k+2]+16;}else r=capsaGetAlbumFileCount(S_,&n);if(R_FAILED(r)||!n){LOG("album %d: %x, %lu",st,r,n);good=good&&R_SUCCEEDED(r);continue;}
+        std::vector<CapsAlbumEntry> v(n);r=capsaGetAlbumFileList(S_,&g,v.data(),n);if(R_SUCCEEDED(r)&&!now.empty()&&g>=n&&R_SUCCEEDED(capsaGetAlbumFileCount(S_,&n))&&n>g){v.assign(n,{});r=capsaGetAlbumFileList(S_,&g,v.data(),n);}LOG("album %d: %x, %lu",st,r,g);if(R_FAILED(r)){good=false;continue;}v.resize(std::min<u64>(g,n));al.insert(al.end(),v.begin(),v.end());}
+    if(good)alWas=now;LOG("album: read in %.0f ms",(platTime()-t)*1000);
+    auto key=[](const CapsAlbumEntry&e){auto&d=e.file_id.datetime;return((((((u64)d.year*13+d.month)*32+d.day)*24+d.hour)*60+d.minute)*60+d.second)*128+d.id;};std::stable_sort(al.begin(),al.end(),[&](const CapsAlbumEntry&a,const CapsAlbumEntry&b){return key(a)>key(b);});}
+void platShotsWarm(){std::lock_guard<std::mutex> l(alM);if(okCaps)alList();}
+void platShots(std::vector<Shot>&o){o.clear();std::lock_guard<std::mutex> alL(alM);if(!okCaps){al.clear();return;}alList();
     for(auto&e:al){Shot s;auto&d=e.file_id.datetime;s.movie=e.file_id.content==CapsAlbumFileContents_Movie||e.file_id.content==CapsAlbumFileContents_ExtraMovie;s.app=e.file_id.application_id;s.size=e.size;s.y=d.year;s.mo=d.month;s.d=d.day;s.h=d.hour;s.mi=d.minute;s.st=e.file_id.storage;o.push_back(s);}}
 bool platShot(int i,bool full,std::vector<uint8_t>&o,int&w,int&h){CapsAlbumFileId fid;{std::lock_guard<std::mutex> l(alM);if(i<0||i>=(int)al.size())return false;fid=al[i].file_id;}u64 a=0,b=0;std::vector<uint8_t> k(full?1280*720*4:0x40000);o.resize(full?1280*720*4:320*180*4);Result r=full?capsaLoadAlbumScreenShotImage(&a,&b,&fid,o.data(),o.size(),k.data(),k.size()):capsaLoadAlbumScreenShotThumbnailImage(&a,&b,&fid,o.data(),o.size(),k.data(),k.size());if(R_FAILED(r)||!a||!b){LOG("shot %d %d: %x",i,full,r);return false;}w=(int)a;h=(int)b;return true;}
-bool platShotDelete(int i){if(i<0||i>=(int)al.size())return false;Busy bz("delete shot");Result r=capsaDeleteAlbumFile(&al[i].file_id);LOG("shot delete: %x",r);return R_SUCCEEDED(r);}bool platShotCopy(int i){if(i<0||i>=(int)al.size())return false;Busy bz("copy shot");Result r=capsaStorageCopyAlbumFile(&al[i].file_id,al[i].file_id.storage==CapsAlbumStorage_Sd?CapsAlbumStorage_Nand:CapsAlbumStorage_Sd);LOG("shot copy: %x",r);return R_SUCCEEDED(r);}
+bool platShotDelete(int i){if(i<0||i>=(int)al.size())return false;Busy bz("delete shot");{std::lock_guard<std::mutex> l(alM);alWas.clear();}Result r=capsaDeleteAlbumFile(&al[i].file_id);LOG("shot delete: %x",r);return R_SUCCEEDED(r);}bool platShotCopy(int i){if(i<0||i>=(int)al.size())return false;Busy bz("copy shot");{std::lock_guard<std::mutex> l(alM);alWas.clear();}Result r=capsaStorageCopyAlbumFile(&al[i].file_id,al[i].file_id.storage==CapsAlbumStorage_Sd?CapsAlbumStorage_Nand:CapsAlbumStorage_Sd);LOG("shot copy: %x",r);return R_SUCCEEDED(r);}
 struct Mov{u64 s;s64 size,blk;std::vector<u8> b;};static const s64 MB_=0x40000;
 void*platMovieOpen(int i,int64_t&sz){if(i<0||i>=(int)al.size())return nullptr;u64 s=0,n=0;Result r=capsaOpenAlbumMovieStream(&s,&al[i].file_id);if(R_SUCCEEDED(r))r=capsaGetAlbumMovieStreamSize(s,&n);LOG("movie open: %x, %lu",r,n);if(R_FAILED(r)||!n){if(s)capsaCloseAlbumMovieStream(s);return nullptr;}auto*m=new Mov{s,(s64)n,-1,{}};m->b.resize(MB_);sz=n;return m;}
 int platMovieRead(void*p,int64_t off,uint8_t*o,int n){Mov*m=(Mov*)p;if(off>=m->size)return 0;s64 b=off/MB_*MB_;if(b!=m->blk){u64 a=0;Result r=capsaReadMovieDataFromAlbumMovieReadStream(m->s,b,m->b.data(),MB_,&a);if(R_FAILED(r)){LOG("movie read %lx: %x",b,r);return -1;}m->blk=b;}int k=(int)std::min<s64>(std::min<s64>(n,b+MB_-off),m->size-off);memcpy(o,&m->b[off-b],k);return k;}
