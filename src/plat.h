@@ -36,7 +36,7 @@ struct Bg{bool ok=false,playing=false;std::string path;float pos=0,dur=0;int cou
 void platSound(Snd);bool platSoundReady();void platRumble();
 std::string platLaunch(const App&);                      // empty = left for the game, otherwise the reason
 // HOME menu mode: the room is opened by the sSystem daemon, the room sends it commands and closes
-struct Shell{bool on=false,cold=true;uint64_t running=0;bool canHome=false;int back=0,backSecs=0;uint64_t backApp=0;uint32_t backRc=0;};Shell&platShell();
+struct Shell{bool on=false,cold=true,lock=false;uint64_t running=0;bool canHome=false;int back=0,backSecs=0;uint64_t backApp=0;uint32_t backRc=0;};Shell&platShell();
 /* Shell.back: where we came back from (told by the daemon). BK_GAME: HOME from game backApp, it is suspended, played for backSecs; BK_EXIT: the game closed by itself; BK_NOLAUNCH, BK_NORESUME: did not start, code backRc */
 enum Back{BK_BOOT,BK_GAME,BK_EXIT,BK_NOLAUNCH,BK_NORESUME,BK_WEB,BK_APPLET,BK_HB,BK_CRASH,BK_RESTART};
 enum Cmd{C_RESUME,C_CLOSE,C_SLEEP,C_NET,C_MII,C_USER,C_ALBUM,C_HBMENU};void platCmd(Cmd);

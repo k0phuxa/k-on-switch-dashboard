@@ -1,6 +1,6 @@
 // Memory of the room: snapshot, scene, state
 // ---- memory of the room: leaving for a game it remembers the place, the selection, the girls and its last frame ----
-static bool snapReq=false;static std::thread snapT;static string snapZone;
+static std::thread snapT;static string snapZone;
 static int kindOf(){return scr==SC_VST?1:scr==SC_DRUM?2:scr==SC_DOOR?3:0;}
 struct Keep{Scr s;double sT,cT;Cam a,b;float d,k;};static Keep kp;static Keep keep(){return{scr,scrT,camT,cA,cB,camD,camS};}static void unkeep(const Keep&k){scr=k.s;scrT=k.sT;camT=k.cT;cA=k.a;cB=k.b;camD=k.d;camS=k.k;}
 static bool retW=false;static double retT=-99;static float retWave(float k){float t=(float)(now-retT)-k*.06f;return t>0&&t<.36f?std::sin(t/.36f*PI):0;}
